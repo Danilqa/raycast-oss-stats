@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadProjects } from "../projects/storage";
+import { Project } from "../projects/types";
 import { readGitHubToken } from "./github-token";
 import { ProjectRow, toProjectRows } from "./project-rows";
 import { RefreshMode } from "./refresh-policy";
@@ -10,8 +11,9 @@ type RunResult = { attempted: number; error?: Error };
 type QueuedRun = { mode: RefreshMode; result: Promise<RunResult> };
 
 /**
- * The tracked projects as rows, refreshed through the refresh policy on mount, on `reload`, on `refresh` and on every
- * poll. Shows no toast or alert itself, because a widget may only do that from an action.
+ * The tracked projects as rows, refreshed through the refresh policy on mount, on `refresh` and on every poll;
+ * `reload` only shows what is stored now. Shows no toast or alert itself, because a widget may only do that
+ * from an action.
  */
 export function useProjectStats(options: { pollIntervalMs?: number } = {}): {
   rows: ProjectRow[];
@@ -28,31 +30,43 @@ export function useProjectStats(options: { pollIntervalMs?: number } = {}): {
   const lifetime = useRef<AbortSignal | undefined>(undefined);
   const running = useRef<Promise<RunResult> | undefined>(undefined);
   const queued = useRef<QueuedRun | undefined>(undefined);
+  const readsStarted = useRef(0);
+  const latestReadShown = useRef(0);
 
-  const run = useCallback(async (mode: RefreshMode): Promise<RunResult> => {
-    const signal = lifetime.current;
-    if (!signal || signal.aborted) {
-      return { attempted: 0 };
+  /** Shows the projects and stats as stored now; a read that finishes after a later one is not shown. */
+  const show = useCallback(async (signal: AbortSignal): Promise<Project[]> => {
+    const read = ++readsStarted.current;
+    const [projects, store] = await Promise.all([loadProjects(), loadStatsStore()]);
+    if (!signal.aborted && read > latestReadShown.current) {
+      latestReadShown.current = read;
+      setRows(toProjectRows(projects, store));
+      setError(undefined);
     }
-    try {
-      const [projects, stored] = await Promise.all([loadProjects(), loadStatsStore()]);
-      if (!signal.aborted) {
-        setRows(toProjectRows(projects, stored));
-      }
-      const { store, attempted } = await refreshStats(projects, { mode, token: readGitHubToken(), signal });
-      if (!signal.aborted) {
-        setRows(toProjectRows(projects, store));
-        setError(undefined);
-      }
-      return { attempted };
-    } catch (caught) {
-      const storageError = caught instanceof Error ? caught : new Error(String(caught));
-      if (!signal.aborted) {
-        setError(storageError);
-      }
-      return { attempted: 0, error: storageError };
-    }
+    return projects;
   }, []);
+
+  const run = useCallback(
+    async (mode: RefreshMode): Promise<RunResult> => {
+      const signal = lifetime.current;
+      if (!signal || signal.aborted) {
+        return { attempted: 0 };
+      }
+      try {
+        const projects = await show(signal);
+        const { attempted } = await refreshStats(projects, { mode, token: readGitHubToken(), signal });
+        // Read the list again: a project added, moved or removed during the run must not reappear as it was.
+        await show(signal);
+        return { attempted };
+      } catch (caught) {
+        const storageError = toError(caught);
+        if (!signal.aborted) {
+          setError(storageError);
+        }
+        return { attempted: 0, error: storageError };
+      }
+    },
+    [show],
+  );
 
   const start = useCallback(
     (mode: RefreshMode): Promise<RunResult> => {
@@ -116,9 +130,22 @@ export function useProjectStats(options: { pollIntervalMs?: number } = {}): {
     return { attempted };
   }, [schedule]);
 
+  // Does not wait for a run in progress: an add, move or remove shows at once, and needs no fetch.
   const reload = useCallback(() => {
-    void schedule("auto");
-  }, [schedule]);
+    const signal = lifetime.current;
+    if (!signal || signal.aborted) {
+      return;
+    }
+    show(signal).catch((caught: unknown) => {
+      if (!signal.aborted) {
+        setError(toError(caught));
+      }
+    });
+  }, [show]);
 
   return { rows, isLoading, error, refresh, reload };
+}
+
+function toError(caught: unknown): Error {
+  return caught instanceof Error ? caught : new Error(String(caught));
 }
