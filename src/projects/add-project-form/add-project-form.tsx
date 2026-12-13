@@ -49,7 +49,7 @@ export function AddProjectForm({ onAdded }: { onAdded?: (project: Project) => vo
       }
       toast.style = Toast.Style.Success;
       toast.title = `Added ${added.project.name}`;
-      toast.message = toStatsSummary(added.stats) || undefined;
+      toast.message = toStatsSummary(added.project, added.stats);
       if (signal.aborted) {
         return;
       }

@@ -22,16 +22,28 @@ export function toProjectRows(projects: Project[], store: StatsStore): ProjectRo
   return projects.map((project) => toProjectRow(project, store.projects[project.id] ?? {}));
 }
 
-/** The loaded metrics in the row format, such as `★ 207 · ↓ 90.1K`; empty when none loaded. */
-export function toStatsSummary(stats: ProjectStats): string {
-  const parts: string[] = [];
-  if (stats.stars) {
-    parts.push(`★ ${formatCount(stats.stars.count)}`);
+/**
+ * The project's metrics in the row format, the loaded ones first and then each one not loaded,
+ * such as `★ 207 · downloads not loaded yet`.
+ */
+export function toStatsSummary(project: Project, stats: ProjectStats): string {
+  const loaded: string[] = [];
+  const missing: string[] = [];
+  if (project.github) {
+    if (stats.stars) {
+      loaded.push(`★ ${formatCount(stats.stars.count)}`);
+    } else {
+      missing.push("stars not loaded yet");
+    }
   }
-  if (stats.downloads) {
-    parts.push(`↓ ${formatCount(totalDownloads(stats.downloads))}`);
+  if (project.npmPackage) {
+    if (stats.downloads) {
+      loaded.push(`↓ ${formatCount(totalDownloads(stats.downloads))}`);
+    } else {
+      missing.push("downloads not loaded yet");
+    }
   }
-  return parts.join(" · ");
+  return [...loaded, ...missing].join(" · ");
 }
 
 function toProjectRow(project: Project, stats: ProjectStats): ProjectRow {

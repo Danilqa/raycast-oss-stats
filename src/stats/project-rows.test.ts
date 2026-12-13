@@ -152,12 +152,29 @@ describe("toProjectRows", () => {
 
 describe("toStatsSummary", () => {
   it("joins stars and downloads in the row format", () => {
-    expect(toStatsSummary({ stars: stars(207), downloads: downloads(88, 90000) })).toBe("★ 207 · ↓ 90.1K");
+    expect(toStatsSummary(BOTH, { stars: stars(207), downloads: downloads(88, 90000) })).toBe("★ 207 · ↓ 90.1K");
   });
 
-  it("shows only the metrics that loaded", () => {
-    expect(toStatsSummary({ stars: stars(207) })).toBe("★ 207");
-    expect(toStatsSummary({ downloads: downloads(5), starsFailure: { message: "x", at: NOW } })).toBe("↓ 5");
-    expect(toStatsSummary({})).toBe("");
+  it("shows only the metrics the project has", () => {
+    expect(toStatsSummary(GITHUB_ONLY, { stars: stars(207) })).toBe("★ 207");
+    expect(toStatsSummary(NPM_ONLY, { downloads: downloads(5) })).toBe("↓ 5");
+  });
+
+  it("names a metric whose first fetch failed after the loaded ones", () => {
+    const tookTooLong = { message: "Took too long", at: NOW };
+
+    expect(toStatsSummary(BOTH, { stars: stars(207), downloadsFailure: tookTooLong })).toBe(
+      "★ 207 · downloads not loaded yet",
+    );
+    expect(toStatsSummary(BOTH, { starsFailure: tookTooLong, downloads: downloads(5) })).toBe(
+      "↓ 5 · stars not loaded yet",
+    );
+    expect(toStatsSummary(BOTH, { starsFailure: tookTooLong, downloadsFailure: tookTooLong })).toBe(
+      "stars not loaded yet · downloads not loaded yet",
+    );
+  });
+
+  it("names a metric that was not fetched at all, such as while its host is rate limited", () => {
+    expect(toStatsSummary(BOTH, { stars: stars(207) })).toBe("★ 207 · downloads not loaded yet");
   });
 });
