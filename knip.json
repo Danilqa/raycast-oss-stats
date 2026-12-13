@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "includeEntryExports": true,
+  "entry": ["src/widgets/*.tsx", "src/**/*.test.ts"],
+  "ignoreIssues": {
+    "src/widgets/*.tsx": ["exports"]
+  }
+}

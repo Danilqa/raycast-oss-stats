@@ -1,0 +1,42 @@
+import { LocalStorage } from "@raycast/api";
+import { parseStatsStore } from "./stored-stats";
+import type { BlockChanges, ProjectStats, StatsStore } from "./types";
+
+const STATS_KEY = "stats:v1";
+
+export async function loadStatsStore(): Promise<StatsStore> {
+  const stored = await LocalStorage.getItem<string>(STATS_KEY);
+  if (stored === undefined) return emptyStore();
+  try {
+    return parseStatsStore(JSON.parse(stored)) ?? emptyStore();
+  } catch {
+    return emptyStore();
+  }
+}
+
+export async function saveStatsStore(store: StatsStore): Promise<void> {
+  await LocalStorage.setItem(STATS_KEY, JSON.stringify(store));
+}
+
+export async function saveProjectStats(id: string, stats: ProjectStats, newBlocks: BlockChanges): Promise<void> {
+  const store = await loadStatsStore();
+  store.projects[id] = stats;
+  for (const host of ["github", "npm"] as const) {
+    const blockedUntil = newBlocks[host];
+    if (blockedUntil !== undefined) store.blockedUntil[host] = blockedUntil;
+  }
+  await saveStatsStore(store);
+}
+
+export async function removeProjectStats(id: string): Promise<void> {
+  const store = await loadStatsStore();
+  if (!(id in store.projects)) return;
+  await saveStatsStore({
+    ...store,
+    projects: Object.fromEntries(Object.entries(store.projects).filter(([key]) => key !== id)),
+  });
+}
+
+function emptyStore(): StatsStore {
+  return { projects: {}, blockedUntil: {} };
+}
