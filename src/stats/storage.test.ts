@@ -33,6 +33,19 @@ describe("loadStatsStore", () => {
     expect(await loadStatsStore()).toEqual(EMPTY);
   });
 
+  it("reads a malformed entry as no stats instead of trusting it", async () => {
+    const downloads = { years: { "2025": { downloads: 5, final: true } }, fetchedAt: 2 };
+    await LocalStorage.setItem(
+      KEY,
+      JSON.stringify({
+        projects: { "npm:react": { stars: { count: "many" }, downloads }, "npm:vue": null },
+        blockedUntil: { npm: "later" },
+      }),
+    );
+
+    expect(await loadStatsStore()).toStrictEqual({ projects: { "npm:react": { downloads } }, blockedUntil: {} });
+  });
+
   it("defaults a missing blockedUntil to none", async () => {
     await LocalStorage.setItem(KEY, JSON.stringify({ projects: { "npm:react": {} } }));
     expect(await loadStatsStore()).toEqual({ projects: { "npm:react": {} }, blockedUntil: {} });

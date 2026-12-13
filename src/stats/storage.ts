@@ -1,5 +1,5 @@
 import { LocalStorage } from "@raycast/api";
-import { isRecord } from "../utils/json";
+import { parseStatsStore } from "./stored-stats";
 import type { BlockedUntil, ProjectStats, StatsStore } from "./types";
 
 const STATS_KEY = "stats:v1";
@@ -10,14 +10,7 @@ export async function loadStatsStore(): Promise<StatsStore> {
     return emptyStore();
   }
   try {
-    const store: unknown = JSON.parse(stored);
-    if (!isRecord(store) || !isRecord(store.projects)) {
-      return emptyStore();
-    }
-    return {
-      projects: store.projects as StatsStore["projects"],
-      blockedUntil: isRecord(store.blockedUntil) ? store.blockedUntil : {},
-    };
+    return parseStatsStore(JSON.parse(stored)) ?? emptyStore();
   } catch {
     return emptyStore();
   }
