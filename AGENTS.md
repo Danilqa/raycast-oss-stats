@@ -9,7 +9,7 @@ Run them from the repo root. The Raycast Store builds with npm, so the project k
 ```bash
 npm install
 npm run validate   # Prettier check, ESLint with no warnings, knip, tsc and the unit tests
-npm run build      # ray build into dist/, which type-checks with node_modules/.bin/tsc first
+npm run build      # ray build into dist/: compiles the entry points, then type-checks with node_modules/.bin/tsc
 npm run lint       # ray lint: the manifest, the icons, ESLint and Prettier, as the Store checks them
 npm test           # vitest; src/stats/live.test.ts calls the real services only with LIVE=1
 ```
@@ -36,7 +36,7 @@ src/
   utils/             Helpers that know no business, one file per topic: api, date-time, number-format, error, json, deadline, unreachable, mocks.
 ```
 
-A file imports only the levels before its own: `utils/` → `preferences.ts` → `projects/` → `stats/` → `pages/` → the entry files. ESLint's `no-restricted-imports` blocks in `eslint.config.mjs` enforce the order, keep React and Raycast out of `utils/` and let only `*.test.ts` files import a `mocks.ts`. Inside a folder, files import each other by relative path. Other folders import a concept folder's components and hooks through its barrel.
+A file imports only the levels before its own: `utils/` → `preferences.ts` → `projects/` → `stats/` → `pages/` → the entry files. The `@typescript-eslint/no-restricted-imports` blocks in `eslint.config.mjs` enforce the order on import and export declarations, type imports included, and reject a relative path that climbs back into a folder, such as `./../stats` or `../projects/../stats`. They also keep React and Raycast out of `utils/` and let only `*.test.ts` and `mocks.ts` files import a `mocks.ts`. They do not see a dynamic `import()`. Inside a folder, files import each other by relative path. Other folders import a concept folder's components and hooks through its barrel.
 
 ### Where a new thing goes
 
@@ -54,10 +54,10 @@ A file imports only the levels before its own: `utils/` → `preferences.ts` →
 - A function or method that returns a boolean is named `check<…>`, type guards too: `checkIsDue`, `checkIsRecord`. Its result goes into an `is…` or `has…` variable.
 - Code that branches on the members of a union uses a `switch` whose `default` passes the value to `throwUnreachable`, so a new member fails the type check. A plain two-way condition stays an `if` or a ternary.
 - An `if` whose branches each hold one statement that fits on one line has no braces.
-- Durations are products of `MINUTE_MS` and `HOUR_MS` from `utils/date-time.ts`. The refresh intervals and budgets live in `stats/refresh-policy.ts`.
+- In source, a duration of a minute or more is a product of `MINUTE_MS` and `HOUR_MS` from `utils/date-time.ts`, and a shorter one is written in milliseconds, such as `20_000`. The refresh intervals, the request budgets and the widget's poll interval live in `stats/refresh-policy.ts`. A duration that belongs to one place stays there as a named constant: `TIMEOUT_MS`, the timeout of every request, in `utils/api.ts`, and `REFRESH_ACTION_WAIT_MS`, how long the widget's Refresh Stats waits, in `pages/project-stats.tsx`.
 - HTTP goes through `get` in `utils/api.ts`, on `fetch`, and its failures are the error classes there. Responses and stored data are checked by hand-written guards over `unknown`. There are no type assertions.
 - An option that a caller may pass as `undefined` is typed `?: T | undefined`. A stored field stays `?: T`, and the code leaves it out rather than writing `undefined`.
-- Unit tests sit next to their code as `*.test.ts` and run on vitest. `@raycast/api` has no runtime outside Raycast, so a test that needs `LocalStorage` mocks it with `makeLocalStorage` from `utils/mocks.ts`. Builders live in the `mocks.ts` of their folder.
+- Unit tests sit next to their code as `*.test.ts` and run on vitest. `@raycast/api` has no runtime outside Raycast, so a test that needs `LocalStorage` mocks it with `makeLocalStorage` from `utils/mocks.ts`. A builder that test files of one folder share lives in that folder's `mocks.ts`, such as `makeNpmProject` and `storeProjects` in `projects/mocks.ts`. A builder that one test file uses stays in that file.
 - `npm run knip` fails on a file that nothing loads, an export that nothing imports and a dependency that nothing uses. An export used only in its own file loses its `export`, and code that nothing uses is deleted.
 - Do not write comments by default. Write one short line only for a "why" the code cannot say.
 
