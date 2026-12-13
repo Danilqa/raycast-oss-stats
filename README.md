@@ -11,19 +11,14 @@
 
 ## 🎠 How to use
 
-1. Run **Add Project** and type an npm package, such as `node-file-router`, or a GitHub repository.
-2. Add more projects the same way, up to 12.
-3. Run **Manage Widgets**, find **Project Stats** and press Enter.
-4. The card shows at the top of Root Search when the search bar is empty. Widgets need Raycast 2.16 or later.
+1. Run **Add Project** and type an npm package or a GitHub repository. You can add up to 12.
+2. Run **Manage Widgets**, find **Project Stats** and press Enter.
 
-## 🛠️ Commands
-
-- **Add Project** adds an npm package or a GitHub repository and loads its stats.
-- **Manage Projects** lists your projects. From there you can open, refresh, reorder or remove them.
+The widget shows your projects with their stars and all-time downloads. It needs Raycast 2.16 or later.
 
 ## 📚 Docs
 
-- [Using OSS Stats](docs/usage.md): projects, commands and the widget in detail.
+- [Using OSS Stats](docs/usage.md): projects and the widget.
 - [Data and limits](docs/data-and-limits.md): where the numbers come from and how often they refresh.
 - [GitHub token](docs/github-token.md): an optional token for a higher GitHub limit.
 - [Development](docs/development.md): how to build and test the extension.
