@@ -8,7 +8,7 @@ export const WIDGET_POLL_INTERVAL_MS = MINUTE_MS;
 // A widget run is killed at 30 s.
 export const REQUEST_BUDGET_MS = 20_000;
 // A command has no 30 s limit, and a cut-off first load keeps none of its years.
-export const ADD_PROJECT_BUDGET_MS = 60_000;
+export const ADD_PROJECT_BUDGET_MS = MINUTE_MS;
 
 export type RefreshMode = "auto" | "manual";
 
