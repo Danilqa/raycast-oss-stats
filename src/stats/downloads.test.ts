@@ -152,9 +152,7 @@ describe("refreshDownloads", () => {
 
   it("rejects when any year fails and stops requesting", async () => {
     const fetchRange = vi.fn<FetchRange>((_pkg, start) => {
-      if (start.startsWith("2020")) {
-        return Promise.reject(new RequestError("npm answered 503"));
-      }
+      if (start.startsWith("2020")) return Promise.reject(new RequestError("npm answered 503"));
       return Promise.resolve(1);
     });
 

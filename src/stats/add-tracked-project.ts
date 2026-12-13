@@ -39,9 +39,7 @@ export async function addTrackedProject(input: ProjectInput, options: AddOptions
     deadline: now + ADD_PROJECT_BUDGET_MS,
   };
   const stats = await refreshProjectStats(candidate, undefined, context, signal);
-  if (signal.aborted) {
-    return undefined;
-  }
+  if (signal.aborted) return undefined;
   const added = withoutMissingRepository({ project: candidate, stats });
   await addProject(added.project);
   try {
@@ -65,30 +63,20 @@ function identityOf(input: ProjectInput): ProjectIdentity {
 
 /** A package's manifest can name a repository that no longer exists; keep the package and drop the repository. */
 function withoutMissingRepository({ project, stats }: AddedProject): AddedProject {
-  if (!project.github || !stats.starsFailure?.notFound) {
-    return { project, stats };
-  }
+  if (!project.github || !stats.starsFailure?.notFound) return { project, stats };
   const { owner, repo } = project.github;
-  if (!project.npmPackage) {
-    throw new Error(`No GitHub repository ${owner}/${repo}`);
-  }
+  if (!project.npmPackage) throw new Error(`No GitHub repository ${owner}/${repo}`);
   const { id, name, npmPackage, addedAt } = project;
   const kept: ProjectStats = {};
-  if (stats.downloads) {
-    kept.downloads = stats.downloads;
-  }
-  if (stats.downloadsFailure) {
-    kept.downloadsFailure = stats.downloadsFailure;
-  }
+  if (stats.downloads) kept.downloads = stats.downloads;
+  if (stats.downloadsFailure) kept.downloadsFailure = stats.downloadsFailure;
   return { project: { id, name, npmPackage, addedAt }, stats: kept };
 }
 
 function newBlocks(before: BlockedUntil, after: BlockedUntil): BlockChanges {
   const changed: BlockChanges = {};
   for (const host of ["github", "npm"] as const) {
-    if (after[host] !== before[host]) {
-      changed[host] = after[host];
-    }
+    if (after[host] !== before[host]) changed[host] = after[host];
   }
   return changed;
 }

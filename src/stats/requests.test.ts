@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NotFoundError, RateLimitedError, RequestError } from "../utils/api";
+import { HOUR_MS, MINUTE_MS } from "../utils/date-time";
 import { makeFetchMock } from "../utils/mocks";
 import { fetchDownloads, fetchGitHubRepo, fetchUnghStars } from "./requests";
 
 const NOW = Date.UTC(2026, 11, 13, 12, 0, 0);
-const HOUR = 60 * 60 * 1000;
 const REPO = { owner: "Danilqa", repo: "node-file-router" };
 
 const { fetchMock, respond, requestedUrl, requestedInit } = makeFetchMock();
@@ -63,7 +63,7 @@ describe("fetchDownloads", () => {
 
     const error = await fetchDownloads("node-file-router", "2023-01-01", "2023-12-31").catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RateLimitedError);
-    expect(error).toHaveProperty("retryAt", NOW + HOUR);
+    expect(error).toHaveProperty("retryAt", NOW + HOUR_MS);
   });
 
   it("maps a server error to RequestError naming the status", async () => {
@@ -100,13 +100,12 @@ describe("fetchDownloads", () => {
 describe("fetchGitHubRepo", () => {
   const repoBody = { full_name: "Danilqa/node-file-router", stargazers_count: 207 };
 
-  it("requests the repository anonymously and returns stars, name and etag", async () => {
+  it("requests the repository anonymously and returns stars and etag", async () => {
     respond(200, repoBody, { ETag: 'W/"abc"' });
 
     await expect(fetchGitHubRepo(REPO, {})).resolves.toEqual({
       modified: true,
       stars: 207,
-      fullName: "Danilqa/node-file-router",
       etag: 'W/"abc"',
     });
     expect(requestedUrl()).toBe("https://api.github.com/repos/Danilqa/node-file-router");
@@ -122,7 +121,6 @@ describe("fetchGitHubRepo", () => {
     await expect(fetchGitHubRepo(REPO, { token: "ghp_x", etag: 'W/"abc"' })).resolves.toEqual({
       modified: true,
       stars: 207,
-      fullName: "Danilqa/node-file-router",
     });
     expect(requestedInit().headers).toEqual({
       Accept: "application/vnd.github+json",
@@ -161,7 +159,7 @@ describe("fetchGitHubRepo", () => {
     respond(403, { message: "API rate limit exceeded" }, { "x-ratelimit-remaining": "0" });
 
     const error = await fetchGitHubRepo(REPO, {}).catch((e: unknown) => e);
-    expect(error).toHaveProperty("retryAt", NOW + HOUR);
+    expect(error).toHaveProperty("retryAt", NOW + HOUR_MS);
   });
 
   it("maps 429 with Retry-After to RateLimitedError", async () => {
@@ -177,11 +175,11 @@ describe("fetchGitHubRepo", () => {
 
     const error = await fetchGitHubRepo(REPO, {}).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RateLimitedError);
-    expect(error).toHaveProperty("retryAt", NOW + HOUR);
+    expect(error).toHaveProperty("retryAt", NOW + HOUR_MS);
   });
 
   it("maps 429 with Retry-After as an HTTP date to RateLimitedError at that date", async () => {
-    const retryAt = NOW + 30 * 60 * 1000;
+    const retryAt = NOW + 30 * MINUTE_MS;
     respond(429, { message: "secondary rate limit" }, { "Retry-After": new Date(retryAt).toUTCString() });
 
     const error = await fetchGitHubRepo(REPO, {}).catch((e: unknown) => e);
@@ -241,6 +239,6 @@ describe("fetchUnghStars", () => {
 
     const error = await fetchUnghStars(REPO).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RateLimitedError);
-    expect(error).toHaveProperty("retryAt", NOW + HOUR);
+    expect(error).toHaveProperty("retryAt", NOW + HOUR_MS);
   });
 });

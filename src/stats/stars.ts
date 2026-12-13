@@ -24,13 +24,9 @@ export async function refreshStars(
     try {
       return await fetchFromGitHub(repo, previous, context, signal);
     } catch (error) {
-      if (!(error instanceof RateLimitedError)) {
-        throw error;
-      }
+      if (!(error instanceof RateLimitedError)) throw error;
       context.blockedUntil.github = error.retryAt;
-      if (context.token) {
-        throw error;
-      }
+      if (context.token) throw error;
     }
   } else if (context.token) {
     throw new RateLimitedError("GitHub rate limit reached", blockedUntil);
@@ -48,13 +44,9 @@ async function fetchFromGitHub(
   const result = await fetchGitHubRepo(repo, { token: context.token, etag: cached?.etag }, signal);
   if (result.modified) {
     const stars: StarsSnapshot = { count: result.stars, fetchedAt: context.now, source: "github" };
-    if (result.etag !== undefined) {
-      stars.etag = result.etag;
-    }
+    if (result.etag !== undefined) stars.etag = result.etag;
     return stars;
   }
-  if (!cached) {
-    throw new RequestError("GitHub answered 304 to a request without an etag");
-  }
+  if (!cached) throw new RequestError("GitHub answered 304 to a request without an etag");
   return { ...cached, fetchedAt: context.now };
 }

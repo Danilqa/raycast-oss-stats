@@ -24,17 +24,15 @@ export async function refreshDownloads(
   const years: Record<string, YearDownloads> = { ...previous?.years };
   const currentYear = new Date(now).getUTCFullYear();
   for (let year = FIRST_YEAR; year <= currentYear; year++) {
-    if (years[year]?.final) {
-      continue;
-    }
+    if (years[year]?.final) continue;
     const start = year === FIRST_YEAR ? NPM_STATS_START : `${year}-01-01`;
     const downloads = await fetchRange(pkg, start, `${year}-12-31`, signal);
-    years[year] = { downloads, final: isFinal(year, now) };
+    years[year] = { downloads, final: checkIsFinal(year, now) };
   }
   return { years, fetchedAt: now };
 }
 
 // The last days of a year keep filling in for a while, so a year is settled only once fetched from 8 January on.
-function isFinal(year: number, fetchedAt: number): boolean {
+function checkIsFinal(year: number, fetchedAt: number): boolean {
   return fetchedAt >= Date.UTC(year + 1, 0, 8);
 }

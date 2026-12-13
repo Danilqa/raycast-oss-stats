@@ -1,5 +1,8 @@
 import { LocalStorage } from "@raycast/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { checkIsRecord } from "../utils/json";
+import { MAX_PROJECTS } from "./constants";
+import { makeGitHubProject, makeNpmProject } from "./mocks";
 import {
   addProject,
   DuplicateProjectError,
@@ -9,9 +12,6 @@ import {
   ProjectLimitError,
   removeProject,
 } from "./storage";
-import { isRecord } from "../utils/json";
-import { MAX_PROJECTS } from "./constants";
-import { makeGitHubProject, makeNpmProject } from "./mocks";
 import type { Project } from "./types";
 
 const items = vi.hoisted(() => new Map<string, string>());
@@ -29,7 +29,9 @@ async function store(projects: Project[]) {
 
 function storedIds(): unknown[] {
   const stored: unknown = JSON.parse(items.get(KEY) ?? "[]");
-  return Array.isArray(stored) ? stored.map((project: unknown) => (isRecord(project) ? project["id"] : undefined)) : [];
+  return Array.isArray(stored)
+    ? stored.map((project: unknown) => (checkIsRecord(project) ? project["id"] : undefined))
+    : [];
 }
 
 const ids = (projects: Project[]) => projects.map((project) => project.id);

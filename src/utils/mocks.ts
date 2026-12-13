@@ -20,9 +20,7 @@ export function makeLocalStorage(items: Map<string, string>, failingKeys: Set<st
   return {
     getItem: vi.fn((key: string) => Promise.resolve(items.get(key))),
     setItem: vi.fn((key: string, value: string) => {
-      if (failingKeys.has(key)) {
-        return Promise.reject(new Error(`Could not write ${key}`));
-      }
+      if (failingKeys.has(key)) return Promise.reject(new Error(`Could not write ${key}`));
       items.set(key, value);
       return Promise.resolve();
     }),

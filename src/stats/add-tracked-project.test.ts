@@ -5,6 +5,7 @@ import { fetchLatestManifest, fetchRepoPackageJson } from "../projects/requests"
 import { DuplicateProjectError, ProjectLimitError } from "../projects/storage";
 import type { Project } from "../projects/types";
 import { NotFoundError, RateLimitedError } from "../utils/api";
+import { HOUR_MS } from "../utils/date-time";
 import { toError } from "../utils/error";
 import { addTrackedProject } from "./add-tracked-project";
 import { readSavedStats } from "./mocks";
@@ -41,7 +42,6 @@ const requests = {
 const PROJECTS_KEY = "projects:v1";
 const STATS_KEY = "stats:v1";
 const NOW = Date.UTC(2026, 11, 13, 12, 0);
-const HOUR = 60 * 60 * 1000;
 const YEARS = 2026 - 2015 + 1;
 const REPO = { owner: "Danilqa", repo: "node-file-router" };
 const NPM_INPUT = { kind: "npm", name: "node-file-router" } as const;
@@ -79,7 +79,7 @@ beforeEach(() => {
   failingKeys.clear();
   requests.manifest.mockResolvedValue({ name: "node-file-router", repository: "github:Danilqa/node-file-router" });
   requests.packageJson.mockResolvedValue({ name: "node-file-router" });
-  requests.github.mockResolvedValue({ modified: true, stars: 207, fullName: "Danilqa/node-file-router" });
+  requests.github.mockResolvedValue({ modified: true, stars: 207 });
   requests.downloads.mockResolvedValue(10);
 });
 
@@ -158,11 +158,11 @@ describe("addTrackedProject", () => {
   });
 
   it("writes only the blocks this run set, over what another run saved meanwhile", async () => {
-    storeStats({ projects: {}, blockedUntil: { npm: NOW + HOUR } });
+    storeStats({ projects: {}, blockedUntil: { npm: NOW + HOUR_MS } });
     requests.packageJson.mockResolvedValueOnce(undefined);
-    requests.github.mockRejectedValueOnce(new RateLimitedError("GitHub rate limit reached", NOW + 2 * HOUR));
+    requests.github.mockRejectedValueOnce(new RateLimitedError("GitHub rate limit reached", NOW + 2 * HOUR_MS));
     requests.ungh.mockImplementationOnce(() => {
-      storeStats({ projects: { "npm:other": {} }, blockedUntil: { npm: NOW + 3 * HOUR } });
+      storeStats({ projects: { "npm:other": {} }, blockedUntil: { npm: NOW + 3 * HOUR_MS } });
       return Promise.resolve(207);
     });
 
@@ -171,7 +171,7 @@ describe("addTrackedProject", () => {
     expect(added?.stats.stars).toEqual({ count: 207, fetchedAt: NOW, source: "ungh" });
     expect(storedStats()).toEqual({
       projects: { "npm:other": {}, "github:danilqa/node-file-router": added?.stats },
-      blockedUntil: { npm: NOW + 3 * HOUR, github: NOW + 2 * HOUR },
+      blockedUntil: { npm: NOW + 3 * HOUR_MS, github: NOW + 2 * HOUR_MS },
     });
   });
 

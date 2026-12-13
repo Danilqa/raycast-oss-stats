@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeNpmProject } from "../projects/mocks";
 import type { Project } from "../projects/types";
 import { NotFoundError, RateLimitedError, RequestError } from "../utils/api";
+import { HOUR_MS, MINUTE_MS } from "../utils/date-time";
 import { toError } from "../utils/error";
+import type * as DownloadsModule from "./downloads";
 import { refreshDownloads } from "./downloads";
 import { readSavedStats } from "./mocks";
-import type * as DownloadsModule from "./downloads";
 import { REFRESH_INTERVAL_MS, REQUEST_BUDGET_MS } from "./refresh-policy";
 import { refreshProjectStats, refreshStats } from "./refresh-stats";
 import { refreshStars } from "./stars";
@@ -33,9 +34,8 @@ const getItem = vi.mocked(LocalStorage.getItem);
 
 const KEY = "stats:v1";
 const NOW = Date.UTC(2026, 11, 13, 12, 0);
-const HOUR = 60 * 60 * 1000;
 const STALE = NOW - REFRESH_INTERVAL_MS;
-const FRESH = NOW - HOUR;
+const FRESH = NOW - HOUR_MS;
 
 function project(name: string): Project {
   return makeNpmProject(name, { owner: "o", repo: name });
@@ -164,9 +164,9 @@ describe("refreshStats", () => {
       projects: {
         [A.id]: {
           stars: starsAt(STALE, 7),
-          starsFailure: { message: "GitHub answered 500", at: NOW - 2 * HOUR },
+          starsFailure: { message: "GitHub answered 500", at: NOW - 2 * HOUR_MS },
           downloads: downloadsAt(STALE, 9),
-          downloadsFailure: { message: "npm answered 500", at: NOW - 2 * HOUR },
+          downloadsFailure: { message: "npm answered 500", at: NOW - 2 * HOUR_MS },
         },
       },
     });
@@ -180,7 +180,7 @@ describe("refreshStats", () => {
     const notFound = (at: number) => ({ message: "not found", at, notFound: true as const });
     stored({
       projects: {
-        [A.id]: { starsFailure: notFound(NOW - 2 * HOUR), downloadsFailure: notFound(NOW - 2 * HOUR) },
+        [A.id]: { starsFailure: notFound(NOW - 2 * HOUR_MS), downloadsFailure: notFound(NOW - 2 * HOUR_MS) },
         [B.id]: { starsFailure: notFound(STALE), downloadsFailure: notFound(STALE) },
       },
     });
@@ -194,7 +194,7 @@ describe("refreshStats", () => {
   it("asks again for a package that was not found on a manual refresh 10 minutes later", async () => {
     stored({
       projects: {
-        [A.id]: { ...fresh(), downloadsFailure: { message: "x", at: NOW - 10 * 60 * 1000, notFound: true } },
+        [A.id]: { ...fresh(), downloadsFailure: { message: "x", at: NOW - 10 * MINUTE_MS, notFound: true } },
       },
     });
 
@@ -204,7 +204,7 @@ describe("refreshStats", () => {
   });
 
   it("stops npm calls after an npm rate limit while stars continue", async () => {
-    const retryAt = NOW + 2 * HOUR;
+    const retryAt = NOW + 2 * HOUR_MS;
     downloads.mockRejectedValueOnce(new RateLimitedError("npm rate limit reached", retryAt));
 
     const result = await refreshStats([A, B, C], { mode: "auto" });
@@ -244,7 +244,7 @@ describe("refreshStats", () => {
   it("skips stars while api.github.com is blocked and a token is set", async () => {
     stored({
       projects: { [A.id]: { stars: starsAt(STALE), downloads: downloadsAt(FRESH) } },
-      blockedUntil: { github: NOW + HOUR },
+      blockedUntil: { github: NOW + HOUR_MS },
     });
 
     const result = await refreshStats([A], { mode: "auto", token: "ghp_x" });
@@ -257,7 +257,7 @@ describe("refreshStats", () => {
   it("still asks for stars while api.github.com is blocked and no token is set", async () => {
     stored({
       projects: { [A.id]: { stars: starsAt(STALE), downloads: downloadsAt(FRESH) } },
-      blockedUntil: { github: NOW + HOUR },
+      blockedUntil: { github: NOW + HOUR_MS },
     });
 
     await refreshStats([A], { mode: "auto" });
@@ -267,17 +267,17 @@ describe("refreshStats", () => {
 
   it("stores a GitHub block set while fetching stars", async () => {
     stars.mockImplementation((_, __, ctx) => {
-      ctx.blockedUntil.github = NOW + HOUR;
+      ctx.blockedUntil.github = NOW + HOUR_MS;
       return Promise.resolve({ count: 3, fetchedAt: ctx.now, source: "ungh" });
     });
 
     await refreshStats([A], { mode: "auto" });
 
-    expect(saved().blockedUntil).toEqual({ github: NOW + HOUR });
+    expect(saved().blockedUntil).toEqual({ github: NOW + HOUR_MS });
   });
 
   it("stops stars calls after a rate limit from ungh.cc", async () => {
-    stars.mockRejectedValueOnce(new RateLimitedError("ungh.cc rate limit reached", NOW + HOUR));
+    stars.mockRejectedValueOnce(new RateLimitedError("ungh.cc rate limit reached", NOW + HOUR_MS));
 
     const result = await refreshStats([A, B], { mode: "auto" });
 
@@ -317,7 +317,7 @@ describe("refreshStats", () => {
           [A.id]: { stars: starsAt(STALE), downloads: downloadsAt(NOW, 42) },
           [B.id]: { stars: starsAt(NOW, 77) },
         },
-        blockedUntil: { npm: NOW + HOUR },
+        blockedUntil: { npm: NOW + HOUR_MS },
       });
       return Promise.resolve(starsAt(ctx.now, 100));
     });
@@ -329,7 +329,7 @@ describe("refreshStats", () => {
         [A.id]: { stars: starsAt(NOW, 100), downloads: downloadsAt(NOW, 42) },
         [B.id]: { stars: starsAt(NOW, 77) },
       },
-      blockedUntil: { npm: NOW + HOUR },
+      blockedUntil: { npm: NOW + HOUR_MS },
     });
     expect(result.store).toEqual(saved());
   });
@@ -393,16 +393,16 @@ describe("refreshStats", () => {
     const controller = new AbortController();
     const previousStars = {
       stars: starsAt(STALE, 7),
-      starsFailure: { message: "GitHub answered 500", at: NOW - 2 * HOUR },
+      starsFailure: { message: "GitHub answered 500", at: NOW - 2 * HOUR_MS },
     };
     stored({ projects: { [A.id]: { ...previousStars, downloads: downloadsAt(STALE, 9) } } });
-    let downloadsDone = false;
+    let hasDownloadsFinished = false;
     downloads.mockImplementation((_, __, now) => {
-      downloadsDone = true;
+      hasDownloadsFinished = true;
       return Promise.resolve(downloadsAt(now, 500));
     });
     stars.mockImplementation(async () => {
-      while (!downloadsDone) {
+      while (!hasDownloadsFinished) {
         await Promise.resolve();
       }
       controller.abort();
@@ -521,7 +521,7 @@ describe("refreshProjectStats", () => {
   });
 
   it("keeps the error message of a request error", async () => {
-    stars.mockRejectedValueOnce(new RateLimitedError("GitHub rate limit reached", NOW + HOUR));
+    stars.mockRejectedValueOnce(new RateLimitedError("GitHub rate limit reached", NOW + HOUR_MS));
 
     const stats = await refreshProjectStats(A, { stars: starsAt(STALE, 7) }, context({ token: "ghp_x" }));
 
@@ -554,12 +554,12 @@ describe("refreshProjectStats", () => {
   });
 
   it("sets the npm block on an npm rate limit", async () => {
-    downloads.mockRejectedValueOnce(new RateLimitedError("npm rate limit reached", NOW + HOUR));
+    downloads.mockRejectedValueOnce(new RateLimitedError("npm rate limit reached", NOW + HOUR_MS));
     const ctx = context();
 
     await refreshProjectStats(A, undefined, ctx);
 
-    expect(ctx.blockedUntil).toEqual({ npm: NOW + HOUR });
+    expect(ctx.blockedUntil).toEqual({ npm: NOW + HOUR_MS });
   });
 
   it("leaves a metric that is not due untouched", async () => {

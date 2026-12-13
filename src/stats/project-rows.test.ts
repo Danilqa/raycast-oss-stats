@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Project } from "../projects/types";
 import { formatTimestamp } from "../utils/date-time";
+import { HOUR_MS } from "../utils/date-time";
 import type { ProjectRow } from "./project-rows";
 import { toProjectRows, toStatsSummary } from "./project-rows";
 import type { DownloadsSnapshot, ProjectStats, StarsSnapshot, StatsStore } from "./types";
 
 const NOW = Date.UTC(2026, 11, 13, 12, 0);
-const EARLIER = NOW - 12 * 60 * 60 * 1000;
+const EARLIER = NOW - 12 * HOUR_MS;
 
 const BOTH: Project = {
   id: "npm:node-file-router",
@@ -35,9 +36,7 @@ function downloads(...perYear: number[]): DownloadsSnapshot {
 
 function firstRow(projects: Project[], statsStore: StatsStore): ProjectRow {
   const [row] = toProjectRows(projects, statsStore);
-  if (row === undefined) {
-    throw new Error("No row");
-  }
+  if (row === undefined) throw new Error("No row");
   return row;
 }
 

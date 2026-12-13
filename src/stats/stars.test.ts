@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NotFoundError, RateLimitedError } from "../utils/api";
+import { MINUTE_MS } from "../utils/date-time";
 import { fetchGitHubRepo, fetchUnghStars } from "./requests";
 import type { StarsContext } from "./stars";
 import { refreshStars } from "./stars";
@@ -15,7 +16,7 @@ const ungh = vi.mocked(fetchUnghStars);
 
 const REPO = { owner: "Danilqa", repo: "node-file-router" };
 const NOW = Date.UTC(2026, 11, 13, 12, 0);
-const RESET = NOW + 30 * 60 * 1000;
+const RESET = NOW + 30 * MINUTE_MS;
 
 function context(overrides: Partial<StarsContext> = {}) {
   return { now: NOW, blockedUntil: {}, ...overrides };
@@ -28,7 +29,7 @@ beforeEach(() => {
 
 describe("refreshStars", () => {
   it("reads the count from api.github.com", async () => {
-    github.mockResolvedValueOnce({ modified: true, stars: 207, fullName: "Danilqa/node-file-router", etag: '"e1"' });
+    github.mockResolvedValueOnce({ modified: true, stars: 207, etag: '"e1"' });
 
     await expect(refreshStars(REPO, undefined, context({ token: "ghp_x" }))).resolves.toEqual({
       count: 207,
@@ -41,7 +42,7 @@ describe("refreshStars", () => {
   });
 
   it("passes the signal on", async () => {
-    github.mockResolvedValueOnce({ modified: true, stars: 207, fullName: "Danilqa/node-file-router" });
+    github.mockResolvedValueOnce({ modified: true, stars: 207 });
     const signal = new AbortController().signal;
 
     await refreshStars(REPO, undefined, context(), signal);
@@ -64,7 +65,7 @@ describe("refreshStars", () => {
 
   it("replaces the etag when the repository changed", async () => {
     const previous: StarsSnapshot = { count: 205, fetchedAt: NOW - 1, source: "github", etag: '"e1"' };
-    github.mockResolvedValueOnce({ modified: true, stars: 207, fullName: "Danilqa/node-file-router", etag: '"e2"' });
+    github.mockResolvedValueOnce({ modified: true, stars: 207, etag: '"e2"' });
 
     await expect(refreshStars(REPO, previous, context())).resolves.toEqual({
       count: 207,
@@ -76,7 +77,7 @@ describe("refreshStars", () => {
 
   it("sends no etag when the previous count came from ungh", async () => {
     const previous: StarsSnapshot = { count: 205, fetchedAt: NOW - 1, source: "ungh", etag: '"stale"' };
-    github.mockResolvedValueOnce({ modified: true, stars: 207, fullName: "Danilqa/node-file-router" });
+    github.mockResolvedValueOnce({ modified: true, stars: 207 });
 
     await refreshStars(REPO, previous, context());
 
@@ -125,7 +126,7 @@ describe("refreshStars", () => {
   });
 
   it("calls GitHub again once the block has expired", async () => {
-    github.mockResolvedValueOnce({ modified: true, stars: 207, fullName: "Danilqa/node-file-router" });
+    github.mockResolvedValueOnce({ modified: true, stars: 207 });
 
     const snapshot = await refreshStars(REPO, undefined, context({ blockedUntil: { github: NOW } }));
 

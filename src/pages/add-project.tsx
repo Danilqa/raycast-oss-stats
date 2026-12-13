@@ -36,9 +36,7 @@ export function AddProjectPage({ onAdded }: AddProjectPageProps) {
 
   async function submit() {
     const signal = lifetime.current;
-    if (adding.current || !signal) {
-      return;
-    }
+    if (adding.current || !signal) return;
     const input = parseProjectInput(text);
     if (!input) {
       setInputError(INVALID_INPUT);
@@ -63,14 +61,9 @@ export function AddProjectPage({ onAdded }: AddProjectPageProps) {
       toast.style = Toast.Style.Success;
       toast.title = `Added ${added.project.name}`;
       toast.message = toStatsSummary(added.project, added.stats);
-      if (signal.aborted) {
-        return;
-      }
-      if (onAdded) {
-        onAdded(added.project);
-      } else {
-        setText("");
-      }
+      if (signal.aborted) return;
+      if (onAdded) onAdded(added.project);
+      else setText("");
     } catch (error) {
       if (signal.aborted) {
         await toast.hide();

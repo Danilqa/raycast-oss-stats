@@ -15,9 +15,7 @@ export function projectRowAccessories(row: ProjectRow, warningTint: Color.ColorL
   if (row.staleNote) {
     accessories.push({ icon: { source: Icon.Warning, tintColor: warningTint }, tooltip: row.staleNote });
   }
-  if (row.stars) {
-    accessories.push({ icon: Icon.Star, text: row.stars.text, tooltip: row.stars.tooltip });
-  }
+  if (row.stars) accessories.push({ icon: Icon.Star, text: row.stars.text, tooltip: row.stars.tooltip });
   if (row.downloads) {
     accessories.push({ icon: Icon.Download, text: row.downloads.text, tooltip: row.downloads.tooltip });
   }

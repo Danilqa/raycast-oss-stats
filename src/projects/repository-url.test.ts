@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSameRepo, parseGitHubRepository } from "./repository-url";
+import { checkIsSameRepo, parseGitHubRepository } from "./repository-url";
 import type { GitHubRepo } from "./types";
 
 describe("parseGitHubRepository", () => {
@@ -62,17 +62,17 @@ describe("parseGitHubRepository", () => {
   });
 });
 
-describe("isSameRepo", () => {
+describe("checkIsSameRepo", () => {
   it("matches owner and repo ignoring case", () => {
     expect(
-      isSameRepo({ owner: "Danilqa", repo: "node-file-router" }, { owner: "danilqa", repo: "Node-File-Router" }),
+      checkIsSameRepo({ owner: "Danilqa", repo: "node-file-router" }, { owner: "danilqa", repo: "Node-File-Router" }),
     ).toBe(true);
   });
 
   it.each([[{ owner: "other", repo: "node-file-router" }], [{ owner: "Danilqa", repo: "router" }]])(
     "tells %o apart",
     (other) => {
-      expect(isSameRepo({ owner: "Danilqa", repo: "node-file-router" }, other)).toBe(false);
+      expect(checkIsSameRepo({ owner: "Danilqa", repo: "node-file-router" }, other)).toBe(false);
     },
   );
 });

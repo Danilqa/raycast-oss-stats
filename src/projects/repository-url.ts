@@ -13,9 +13,7 @@ interface PathOptions {
 
 /** Reads an npm `repository` field (a string, or an object with `url`) when it points at github.com. */
 export function parseGitHubRepository(repository: unknown): GitHubRepo | undefined {
-  if (typeof repository === "string") {
-    return parseGitHubReference(repository);
-  }
+  if (typeof repository === "string") return parseGitHubReference(repository);
   if (typeof repository === "object" && repository !== null && "url" in repository) {
     return typeof repository.url === "string" ? parseGitHubReference(repository.url) : undefined;
   }
@@ -26,9 +24,7 @@ function parseGitHubReference(reference: string): GitHubRepo | undefined {
   if (reference.startsWith("github:")) {
     return fromPath(withoutFragment(reference.slice("github:".length)), { exact: true });
   }
-  if (SCP_LIKE.test(reference)) {
-    return fromScpLike(reference);
-  }
+  if (SCP_LIKE.test(reference)) return fromScpLike(reference);
   if (reference.includes("://")) {
     // Older packages write `ssh://git@github.com:owner/repo`, which URL reads as a host with a bad port.
     return fromUrl(reference.replace(/^git\+/, "")) ?? fromScpLike(reference.replace(SSH_SCHEME, ""));
@@ -48,21 +44,15 @@ function fromUrl(text: string): GitHubRepo | undefined {
   } catch {
     return undefined;
   }
-  if (!URL_PROTOCOLS.has(url.protocol) || !GITHUB_HOSTS.has(url.hostname)) {
-    return undefined;
-  }
+  if (!URL_PROTOCOLS.has(url.protocol) || !GITHUB_HOSTS.has(url.hostname)) return undefined;
   return fromPath(url.pathname, { exact: false });
 }
 
 function fromPath(path: string, { exact }: PathOptions): GitHubRepo | undefined {
   const [owner, rawRepo, ...rest] = path.split("/").filter(Boolean);
-  if (owner === undefined || rawRepo === undefined || (exact && rest.length > 0)) {
-    return undefined;
-  }
+  if (owner === undefined || rawRepo === undefined || (exact && rest.length > 0)) return undefined;
   const repo = rawRepo.replace(/\.git$/, "");
-  if (!OWNER.test(owner) || !REPO.test(repo) || repo === "." || repo === "..") {
-    return undefined;
-  }
+  if (!OWNER.test(owner) || !REPO.test(repo) || repo === "." || repo === "..") return undefined;
   return { owner, repo };
 }
 
@@ -71,6 +61,6 @@ function withoutFragment(text: string): string {
   return hashIndex === -1 ? text : text.slice(0, hashIndex);
 }
 
-export function isSameRepo(a: GitHubRepo, b: GitHubRepo): boolean {
+export function checkIsSameRepo(a: GitHubRepo, b: GitHubRepo): boolean {
   return a.owner.toLowerCase() === b.owner.toLowerCase() && a.repo.toLowerCase() === b.repo.toLowerCase();
 }

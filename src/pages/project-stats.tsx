@@ -4,6 +4,7 @@ import { MAX_PROJECTS } from "../projects/constants";
 import { ProjectLinkActions } from "../stats/components";
 import { useProjectStats } from "../stats/hooks";
 import { projectRowAccessories } from "../stats/project-row-accessories";
+import { WIDGET_POLL_INTERVAL_MS } from "../stats/refresh-policy";
 import { REFRESH_FAILED_TITLE, summarizeRefresh } from "../stats/refresh-summary";
 import type { RefreshResult } from "../stats/types";
 
@@ -11,7 +12,7 @@ import type { RefreshResult } from "../stats/types";
 const REFRESH_ACTION_WAIT_MS = 25_000;
 
 export function ProjectStatsPage() {
-  const { rows, isLoading, error, refresh } = useProjectStats({ pollIntervalMs: 60_000 });
+  const { rows, isLoading, error, refresh } = useProjectStats({ pollIntervalMs: WIDGET_POLL_INTERVAL_MS });
 
   async function refreshStats() {
     let timer: ReturnType<typeof setTimeout> | undefined;

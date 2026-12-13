@@ -1,8 +1,8 @@
 import { NotFoundError } from "../utils/api";
 import { throwUnreachable } from "../utils/unreachable";
-import type { ProjectInput } from "./project-input";
 import { projectId } from "./project-id";
-import { isSameRepo, parseGitHubRepository } from "./repository-url";
+import type { ProjectInput } from "./project-input";
+import { checkIsSameRepo, parseGitHubRepository } from "./repository-url";
 import { fetchLatestManifest, fetchRepoPackageJson } from "./requests";
 import type { GitHubRepo, Project, ProjectSources } from "./types";
 
@@ -26,9 +26,7 @@ async function fetchManifest(name: string, signal: AbortSignal | undefined) {
   try {
     return await fetchLatestManifest(name, signal);
   } catch (error) {
-    if (error instanceof NotFoundError) {
-      throw new Error(`No npm package named "${name}"`, { cause: error });
-    }
+    if (error instanceof NotFoundError) throw new Error(`No npm package named "${name}"`, { cause: error });
     throw error;
   }
 }
@@ -37,16 +35,12 @@ async function fetchManifest(name: string, signal: AbortSignal | undefined) {
 async function findPackageOf(repo: GitHubRepo, signal: AbortSignal | undefined): Promise<string | undefined> {
   try {
     const packageJson = await fetchRepoPackageJson(repo, signal);
-    if (!packageJson?.name || packageJson.private) {
-      return undefined;
-    }
+    if (!packageJson?.name || packageJson.private) return undefined;
     const manifest = await fetchLatestManifest(packageJson.name, signal);
     const published = parseGitHubRepository(manifest.repository);
-    return published && isSameRepo(published, repo) ? manifest.name : undefined;
+    return published && checkIsSameRepo(published, repo) ? manifest.name : undefined;
   } catch (error) {
-    if (signal?.aborted) {
-      throw error;
-    }
+    if (signal?.aborted) throw error;
     return undefined;
   }
 }
@@ -57,11 +51,7 @@ function toProject(identity: ProjectSources): Project {
     name: identity.npmPackage ?? identity.github?.repo ?? "",
     addedAt: Date.now(),
   };
-  if (identity.npmPackage) {
-    project.npmPackage = identity.npmPackage;
-  }
-  if (identity.github) {
-    project.github = identity.github;
-  }
+  if (identity.npmPackage) project.npmPackage = identity.npmPackage;
+  if (identity.github) project.github = identity.github;
   return project;
 }

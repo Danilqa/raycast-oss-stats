@@ -29,9 +29,7 @@ export function ManageProjectsPage() {
   const { pop } = useNavigation();
 
   useEffect(() => {
-    if (error) {
-      void showFailureToast(error, { title: "Could not read your projects" });
-    }
+    if (error) void showFailureToast(error, { title: "Could not read your projects" });
   }, [error]);
 
   async function refreshAll() {
@@ -58,14 +56,12 @@ export function ManageProjectsPage() {
   }
 
   async function remove(row: ProjectRow) {
-    const confirmed = await confirmAlert({
+    const isConfirmed = await confirmAlert({
       title: `Remove ${row.project.name}?`,
       message: "Its stats are deleted too.",
       primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
     });
-    if (!confirmed) {
-      return;
-    }
+    if (!isConfirmed) return;
     try {
       await removeProject(row.project.id);
     } catch (removeError) {

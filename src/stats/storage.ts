@@ -6,9 +6,7 @@ const STATS_KEY = "stats:v1";
 
 export async function loadStatsStore(): Promise<StatsStore> {
   const stored = await LocalStorage.getItem<string>(STATS_KEY);
-  if (stored === undefined) {
-    return emptyStore();
-  }
+  if (stored === undefined) return emptyStore();
   try {
     return parseStatsStore(JSON.parse(stored)) ?? emptyStore();
   } catch {
@@ -29,18 +27,14 @@ export async function saveProjectStats(id: string, stats: ProjectStats, newBlock
   store.projects[id] = stats;
   for (const host of ["github", "npm"] as const) {
     const blockedUntil = newBlocks[host];
-    if (blockedUntil !== undefined) {
-      store.blockedUntil[host] = blockedUntil;
-    }
+    if (blockedUntil !== undefined) store.blockedUntil[host] = blockedUntil;
   }
   await saveStatsStore(store);
 }
 
 export async function removeProjectStats(id: string): Promise<void> {
   const store = await loadStatsStore();
-  if (!(id in store.projects)) {
-    return;
-  }
+  if (!(id in store.projects)) return;
   await saveStatsStore({
     ...store,
     projects: Object.fromEntries(Object.entries(store.projects).filter(([key]) => key !== id)),

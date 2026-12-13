@@ -21,17 +21,11 @@ const NPM_NAME = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/i;
 
 export function parseProjectInput(text: string): ProjectInput | undefined {
   const input = text.trim();
-  if (input === "") {
-    return undefined;
-  }
+  if (input === "") return undefined;
   const npmPageName = parseNpmPageUrl(input);
-  if (npmPageName !== undefined) {
-    return asNpm(npmPageName);
-  }
+  if (npmPageName !== undefined) return asNpm(npmPageName);
   const repo = parseGitHubRepository(input);
-  if (repo) {
-    return { kind: "github", repo };
-  }
+  if (repo) return { kind: "github", repo };
   return asNpm(input);
 }
 
@@ -42,9 +36,7 @@ function parseNpmPageUrl(text: string): string | undefined {
   } catch {
     return undefined;
   }
-  if ((url.protocol !== "https:" && url.protocol !== "http:") || !NPM_HOSTS.has(url.hostname)) {
-    return undefined;
-  }
+  if ((url.protocol !== "https:" && url.protocol !== "http:") || !NPM_HOSTS.has(url.hostname)) return undefined;
   return NPM_PAGE_PATH.exec(url.pathname)?.[1];
 }
 

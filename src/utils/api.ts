@@ -1,5 +1,7 @@
+import { HOUR_MS } from "./date-time";
+
 const TIMEOUT_MS = 8_000;
-export const RATE_LIMIT_FALLBACK_MS = 60 * 60 * 1000;
+export const RATE_LIMIT_FALLBACK_MS = HOUR_MS;
 
 export class NotFoundError extends Error {
   override name = "NotFoundError";
@@ -28,9 +30,7 @@ export async function get(
 ): Promise<Response> {
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   const init: RequestInit = { signal: signal ? AbortSignal.any([signal, timeout]) : timeout };
-  if (headers) {
-    init.headers = headers;
-  }
+  if (headers) init.headers = headers;
   try {
     return await fetch(url, init);
   } catch {
@@ -56,30 +56,22 @@ export async function readJson(response: Response, host: string, signal: AbortSi
 }
 
 export function ensureOk(response: Response, host: string, notFoundMessage: string): void {
-  if (response.status === 404) {
-    throw new NotFoundError(notFoundMessage);
-  }
+  if (response.status === 404) throw new NotFoundError(notFoundMessage);
   if (response.status === 429) {
     throw new RateLimitedError(
       `${host} rate limit reached`,
       retryAfter(response) ?? Date.now() + RATE_LIMIT_FALLBACK_MS,
     );
   }
-  if (!response.ok) {
-    throw new RequestError(`${host} answered ${response.status}`);
-  }
+  if (!response.ok) throw new RequestError(`${host} answered ${response.status}`);
 }
 
 /** `Retry-After` is either a number of seconds or an HTTP date. */
 export function retryAfter(response: Response): number | undefined {
   const value = response.headers.get("retry-after");
-  if (value === null || value.trim() === "") {
-    return undefined;
-  }
+  if (value === null || value.trim() === "") return undefined;
   const seconds = Number(value);
-  if (Number.isFinite(seconds)) {
-    return Date.now() + seconds * 1000;
-  }
+  if (Number.isFinite(seconds)) return Date.now() + seconds * 1000;
   const date = Date.parse(value);
   return Number.isNaN(date) ? undefined : date;
 }

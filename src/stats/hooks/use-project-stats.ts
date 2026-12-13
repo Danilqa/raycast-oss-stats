@@ -67,17 +67,13 @@ export function useProjectStats(options: ProjectStatsOptions = {}): ProjectStats
   }, []);
 
   const showError = useCallback((signal: AbortSignal, shownError: Error) => {
-    if (!signal.aborted) {
-      setError(shownError);
-    }
+    if (!signal.aborted) setError(shownError);
   }, []);
 
   const run = useCallback(
     async (mode: RefreshMode): Promise<RunResult> => {
       const signal = lifetime.current;
-      if (!signal || signal.aborted) {
-        return { attempted: 0, staleRows: 0 };
-      }
+      if (!signal || signal.aborted) return { attempted: 0, staleRows: 0 };
       try {
         const { projects } = await show(signal);
         const { attempted } = await refreshStats(projects, { mode, token: readGitHubToken(), signal });
@@ -98,9 +94,7 @@ export function useProjectStats(options: ProjectStatsOptions = {}): ProjectStats
       setIsLoading(true);
       const result = run(mode).finally(() => {
         running.current = undefined;
-        if (!queued.current) {
-          setIsLoading(false);
-        }
+        if (!queued.current) setIsLoading(false);
       });
       running.current = result;
       return result;
@@ -113,15 +107,11 @@ export function useProjectStats(options: ProjectStatsOptions = {}): ProjectStats
     (mode: RefreshMode): Promise<RunResult> => {
       const waiting = queued.current;
       if (waiting) {
-        if (mode === "manual") {
-          waiting.mode = "manual";
-        }
+        if (mode === "manual") waiting.mode = "manual";
         return waiting.result;
       }
       const current = running.current;
-      if (!current) {
-        return start(mode);
-      }
+      if (!current) return start(mode);
       const next: QueuedRun = {
         mode,
         result: current.then(() => {
@@ -149,18 +139,14 @@ export function useProjectStats(options: ProjectStatsOptions = {}): ProjectStats
 
   const refresh = useCallback(async () => {
     const { error: storageError, ...result } = await schedule("manual");
-    if (storageError) {
-      throw storageError;
-    }
+    if (storageError) throw storageError;
     return result;
   }, [schedule]);
 
   // Does not wait for a run in progress: an add, move or remove shows at once, and needs no fetch.
   const reload = useCallback(() => {
     const signal = lifetime.current;
-    if (!signal || signal.aborted) {
-      return;
-    }
+    if (!signal || signal.aborted) return;
     show(signal).catch((caught: unknown) => {
       showError(signal, toError(caught));
     });

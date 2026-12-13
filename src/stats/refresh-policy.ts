@@ -1,8 +1,10 @@
+import { HOUR_MS, MINUTE_MS } from "../utils/date-time";
 import { throwUnreachable } from "../utils/unreachable";
 
-export const REFRESH_INTERVAL_MS = 12 * 60 * 60 * 1000;
-export const RETRY_AFTER_FAILURE_MS = 60 * 60 * 1000;
-export const MANUAL_REFRESH_MIN_INTERVAL_MS = 10 * 60 * 1000;
+export const REFRESH_INTERVAL_MS = 12 * HOUR_MS;
+export const RETRY_AFTER_FAILURE_MS = HOUR_MS;
+export const MANUAL_REFRESH_MIN_INTERVAL_MS = 10 * MINUTE_MS;
+export const WIDGET_POLL_INTERVAL_MS = MINUTE_MS;
 /**
  * A refresh starts no new request this long after it began and stops any still running;
  * a widget run is killed at 30 s.
@@ -20,11 +22,9 @@ export interface MetricTimes {
 }
 
 /** `notFound` says the failure at `failedAt` was a missing package or repository, which is unlikely to come back soon. */
-export function isDue(metric: MetricTimes, now: number, mode: RefreshMode): boolean {
+export function checkIsDue(metric: MetricTimes, now: number, mode: RefreshMode): boolean {
   const { fetchedAt, failedAt, notFound } = metric;
-  if (fetchedAt === undefined && failedAt === undefined) {
-    return true;
-  }
+  if (fetchedAt === undefined && failedAt === undefined) return true;
   switch (mode) {
     case "manual": {
       const lastAttempt = Math.max(fetchedAt ?? -Infinity, failedAt ?? -Infinity);

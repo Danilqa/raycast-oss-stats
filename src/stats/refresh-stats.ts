@@ -3,7 +3,7 @@ import type { Project } from "../projects/types";
 import type { DeadlineSignals } from "../utils/deadline";
 import { withDeadline } from "../utils/deadline";
 import type { MetricRefresher, RefreshContext } from "./refresh-metric";
-import { isBlocked, refreshProjectDownloads, refreshProjectStars, TOO_LONG } from "./refresh-metric";
+import { checkIsBlocked, refreshProjectDownloads, refreshProjectStars, TOO_LONG } from "./refresh-metric";
 import type { RefreshMode } from "./refresh-policy";
 import { REQUEST_BUDGET_MS } from "./refresh-policy";
 import { loadStatsStore, saveStatsStore } from "./storage";
@@ -58,9 +58,7 @@ export async function refreshStats(projects: Project[], options: RefreshOptions)
     ]),
   );
   const attempted = starsChanges.size + downloadsChanges.size;
-  if (attempted === 0) {
-    return { store: { ...loaded, blockedUntil: initialBlocks }, attempted };
-  }
+  if (attempted === 0) return { store: { ...loaded, blockedUntil: initialBlocks }, attempted };
 
   // Another entry point may have saved while this run was fetching, so merge into what is stored now
   // and prune against the project list as it is now, not the one this run started with.
@@ -68,16 +66,12 @@ export async function refreshStats(projects: Project[], options: RefreshOptions)
   const store: StatsStore = { projects: {}, blockedUntil: activeBlocks(latest.blockedUntil, now) };
   for (const host of ["github", "npm"] as const) {
     const blockedUntil = context.blockedUntil[host];
-    if (blockedUntil !== undefined && blockedUntil !== initialBlocks[host]) {
-      store.blockedUntil[host] = blockedUntil;
-    }
+    if (blockedUntil !== undefined && blockedUntil !== initialBlocks[host]) store.blockedUntil[host] = blockedUntil;
   }
   for (const { id } of storedProjects) {
     const changes = [starsChanges.get(id), downloadsChanges.get(id)];
     const stats = applyChanges(latest.projects[id], changes);
-    if (latest.projects[id] || Object.keys(stats).length > 0) {
-      store.projects[id] = stats;
-    }
+    if (latest.projects[id] || Object.keys(stats).length > 0) store.projects[id] = stats;
   }
   await saveStatsStore(store);
   return { store, attempted };
@@ -94,13 +88,9 @@ async function runPass(
   const changes = new Map<string, StatsChanges>();
   for (const project of projects) {
     const attempt = await refreshMetric(project, store.projects[project.id], context, signals);
-    if (!attempt) {
-      continue;
-    }
+    if (!attempt) continue;
     changes.set(project.id, attempt.changes);
-    if (attempt.rateLimited) {
-      break;
-    }
+    if (attempt.isRateLimited) break;
   }
   return changes;
 }
@@ -109,9 +99,7 @@ function activeBlocks(blockedUntil: BlockedUntil, now: number): BlockedUntil {
   const active: BlockedUntil = {};
   for (const host of ["github", "npm"] as const) {
     const until = blockedUntil[host];
-    if (until !== undefined && isBlocked(until, now)) {
-      active[host] = until;
-    }
+    if (until !== undefined && checkIsBlocked(until, now)) active[host] = until;
   }
   return active;
 }
@@ -119,17 +107,9 @@ function activeBlocks(blockedUntil: BlockedUntil, now: number): BlockedUntil {
 function applyChanges(stats: ProjectStats | undefined, changes: (StatsChanges | undefined)[]): ProjectStats {
   const merged = changes.reduce<StatsChanges>((all, change) => ({ ...all, ...change }), { ...stats });
   const applied: ProjectStats = {};
-  if (merged.stars !== undefined) {
-    applied.stars = merged.stars;
-  }
-  if (merged.starsFailure !== undefined) {
-    applied.starsFailure = merged.starsFailure;
-  }
-  if (merged.downloads !== undefined) {
-    applied.downloads = merged.downloads;
-  }
-  if (merged.downloadsFailure !== undefined) {
-    applied.downloadsFailure = merged.downloadsFailure;
-  }
+  if (merged.stars !== undefined) applied.stars = merged.stars;
+  if (merged.starsFailure !== undefined) applied.starsFailure = merged.starsFailure;
+  if (merged.downloads !== undefined) applied.downloads = merged.downloads;
+  if (merged.downloadsFailure !== undefined) applied.downloadsFailure = merged.downloadsFailure;
   return applied;
 }

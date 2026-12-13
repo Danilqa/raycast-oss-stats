@@ -1,6 +1,6 @@
 import { LocalStorage } from "@raycast/api";
 import { MAX_PROJECTS } from "./constants";
-import { isSameRepo } from "./repository-url";
+import { checkIsSameRepo } from "./repository-url";
 import type { GitHubRepo, Project } from "./types";
 
 const PROJECTS_KEY = "projects:v1";
@@ -29,18 +29,16 @@ export class ProjectLimitError extends Error {
 
 export async function loadProjects(): Promise<Project[]> {
   const stored = await LocalStorage.getItem<string>(PROJECTS_KEY);
-  if (stored === undefined) {
-    return [];
-  }
+  if (stored === undefined) return [];
   try {
     const projects: unknown = JSON.parse(stored);
-    return Array.isArray(projects) ? projects.filter(isStoredProject) : [];
+    return Array.isArray(projects) ? projects.filter(checkIsStoredProject) : [];
   } catch {
     return [];
   }
 }
 
-function isStoredProject(value: unknown): value is Project {
+function checkIsStoredProject(value: unknown): value is Project {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -54,12 +52,8 @@ function isStoredProject(value: unknown): value is Project {
 /** Resolves with the stored list when `project` may be added; rejects as `addProject` would. */
 export async function ensureCanAdd(project: ProjectIdentity): Promise<Project[]> {
   const projects = await loadProjects();
-  if (projects.some((stored) => isSameProject(stored, project))) {
-    throw new DuplicateProjectError(project);
-  }
-  if (projects.length >= MAX_PROJECTS) {
-    throw new ProjectLimitError();
-  }
+  if (projects.some((stored) => checkIsSameProject(stored, project))) throw new DuplicateProjectError(project);
+  if (projects.length >= MAX_PROJECTS) throw new ProjectLimitError();
   return projects;
 }
 
@@ -79,9 +73,7 @@ export async function moveProject(id: string, direction: "up" | "down"): Promise
   const to = direction === "up" ? from - 1 : from + 1;
   const moving = projects[from];
   const other = projects[to];
-  if (moving === undefined || other === undefined) {
-    return projects;
-  }
+  if (moving === undefined || other === undefined) return projects;
   const reordered = [...projects];
   reordered[from] = other;
   reordered[to] = moving;
@@ -93,10 +85,10 @@ async function saveProjects(projects: Project[]): Promise<Project[]> {
   return projects;
 }
 
-function isSameProject(a: Project, b: ProjectIdentity): boolean {
+function checkIsSameProject(a: Project, b: ProjectIdentity): boolean {
   return (
     a.id === b.id ||
     (a.npmPackage !== undefined && a.npmPackage.toLowerCase() === b.npmPackage?.toLowerCase()) ||
-    (a.github !== undefined && b.github !== undefined && isSameRepo(a.github, b.github))
+    (a.github !== undefined && b.github !== undefined && checkIsSameRepo(a.github, b.github))
   );
 }
