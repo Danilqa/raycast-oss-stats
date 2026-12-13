@@ -23,7 +23,7 @@ export interface ProjectStats {
   downloads?: DownloadsSnapshot;
   downloadsFailure?: FetchFailure;
 }
-/** The fields of one metric that a refresh changed; an `undefined` value removes the field. */
+// An undefined field removes it.
 export interface StatsChanges {
   stars?: StarsSnapshot | undefined;
   starsFailure?: FetchFailure | undefined;
@@ -36,13 +36,11 @@ export interface BlockedUntil {
   npm?: number;
 }
 export interface RefreshResult {
-  /** How many metric fetches the refresh started; 0 when everything was refreshed too recently. */
   attempted: number;
-  /** How many rows have a stale note after it. */
   staleRows: number;
 }
 
-/** The hosts a fetch newly blocked; an `undefined` value leaves the host as it is. */
+// An undefined host is left as it is.
 export interface BlockChanges {
   github?: number | undefined;
   npm?: number | undefined;

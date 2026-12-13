@@ -18,10 +18,7 @@ export async function saveStatsStore(store: StatsStore): Promise<void> {
   await LocalStorage.setItem(STATS_KEY, JSON.stringify(store));
 }
 
-/**
- * Writes one project's stats, and the hosts its fetch newly blocked, into the store as it is now,
- * so whatever another entry point saved meanwhile is kept.
- */
+// Reads the store again, so what another entry point saved meanwhile is kept.
 export async function saveProjectStats(id: string, stats: ProjectStats, newBlocks: BlockChanges): Promise<void> {
   const store = await loadStatsStore();
   store.projects[id] = stats;

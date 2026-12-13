@@ -36,11 +36,7 @@ interface ProjectStatsState {
   reload: () => void;
 }
 
-/**
- * The tracked projects as rows, refreshed through the refresh policy on mount, on `refresh` and on every poll;
- * `reload` only shows what is stored now. Shows no toast or alert itself, because a widget may only do that
- * from an action.
- */
+// Shows no toast itself: a widget may only show one from an action.
 export function useProjectStats(options: ProjectStatsOptions = {}): ProjectStatsState {
   const { pollIntervalMs } = options;
   const [rows, setRows] = useState<ProjectRow[]>([]);
@@ -53,7 +49,7 @@ export function useProjectStats(options: ProjectStatsOptions = {}): ProjectStats
   const readsStarted = useRef(0);
   const latestReadShown = useRef(0);
 
-  /** Shows the projects and stats as stored now; a read that finishes after a later one is not shown. */
+  // A read that finishes after a later one is not shown.
   const show = useCallback(async (signal: AbortSignal): Promise<ShownStats> => {
     const read = ++readsStarted.current;
     const [projects, store] = await Promise.all([loadProjects(), loadStatsStore()]);

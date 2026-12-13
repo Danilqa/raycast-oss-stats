@@ -10,14 +10,9 @@ interface Metric {
 }
 export interface ProjectRow {
   project: Project;
-  /**
-   * The widget's title: the package name without its scope, else the project name; the full project name
-   * when another row would get the same short title. Manage Projects shows `project.name` instead.
-   */
   title: string;
   stars?: Metric;
   downloads?: Metric;
-  /** Set when the latest attempt for a shown metric failed: what failed, why, and when the shown numbers are from. */
   staleNote?: string;
   repoUrl?: string;
   npmUrl?: string;
@@ -38,10 +33,6 @@ function shortTitle(project: Project): string {
   return project.npmPackage?.replace(/^@[^/]+\//, "") ?? project.name;
 }
 
-/**
- * The project's metrics in the row format, the loaded ones first and then each one not loaded,
- * such as `★ 207 · downloads not loaded yet`.
- */
 export function toStatsSummary(project: Project, stats: ProjectStats): string {
   const loaded: string[] = [];
   const missing: string[] = [];

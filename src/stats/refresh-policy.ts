@@ -5,12 +5,9 @@ export const REFRESH_INTERVAL_MS = 12 * HOUR_MS;
 export const RETRY_AFTER_FAILURE_MS = HOUR_MS;
 export const MANUAL_REFRESH_MIN_INTERVAL_MS = 10 * MINUTE_MS;
 export const WIDGET_POLL_INTERVAL_MS = MINUTE_MS;
-/**
- * A refresh starts no new request this long after it began and stops any still running;
- * a widget run is killed at 30 s.
- */
+// A widget run is killed at 30 s.
 export const REQUEST_BUDGET_MS = 20_000;
-/** Add Project's budget: a command has no 30 s limit, and a cut-off first load of a package keeps none of its years. */
+// A command has no 30 s limit, and a cut-off first load keeps none of its years.
 export const ADD_PROJECT_BUDGET_MS = 60_000;
 
 export type RefreshMode = "auto" | "manual";
@@ -21,7 +18,6 @@ export interface MetricTimes {
   notFound?: boolean | undefined;
 }
 
-/** `notFound` says the failure at `failedAt` was a missing package or repository, which is unlikely to come back soon. */
 export function checkIsDue(metric: MetricTimes, now: number, mode: RefreshMode): boolean {
   const { fetchedAt, failedAt, notFound } = metric;
   if (fetchedAt === undefined && failedAt === undefined) return true;
@@ -32,6 +28,7 @@ export function checkIsDue(metric: MetricTimes, now: number, mode: RefreshMode):
     }
     case "auto":
       if (failedAt !== undefined && (fetchedAt === undefined || failedAt > fetchedAt)) {
+        // A missing package or repository is unlikely to come back soon.
         return now - failedAt >= (notFound ? REFRESH_INTERVAL_MS : RETRY_AFTER_FAILURE_MS);
       }
       return fetchedAt !== undefined && now - fetchedAt >= REFRESH_INTERVAL_MS;

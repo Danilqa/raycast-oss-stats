@@ -9,10 +9,6 @@ export interface StarsContext {
   blockedUntil: BlockedUntil;
 }
 
-/**
- * Reads the star count from api.github.com, or from ungh.cc while GitHub is rate limiting an anonymous user.
- * A new rate limit is written to `context.blockedUntil.github` so the caller can persist it.
- */
 export async function refreshStars(
   repo: GitHubRepo,
   previous: StarsSnapshot | undefined,

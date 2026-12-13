@@ -9,7 +9,6 @@ import { REQUEST_BUDGET_MS } from "./refresh-policy";
 import { loadStatsStore, saveStatsStore } from "./storage";
 import type { BlockedUntil, ProjectStats, StatsChanges, StatsStore } from "./types";
 
-/** Refreshes whichever metrics of one project are due, without reading or writing the store. */
 export async function refreshProjectStats(
   project: Project,
   previous: ProjectStats | undefined,
@@ -60,8 +59,7 @@ export async function refreshStats(projects: Project[], options: RefreshOptions)
   const attempted = starsChanges.size + downloadsChanges.size;
   if (attempted === 0) return { store: { ...loaded, blockedUntil: initialBlocks }, attempted };
 
-  // Another entry point may have saved while this run was fetching, so merge into what is stored now
-  // and prune against the project list as it is now, not the one this run started with.
+  // Another entry point may have saved meanwhile: merge into the store and the list as they are now.
   const [latest, storedProjects] = await Promise.all([loadStatsStore(), loadProjects()]);
   const store: StatsStore = { projects: {}, blockedUntil: activeBlocks(latest.blockedUntil, now) };
   for (const host of ["github", "npm"] as const) {
@@ -77,7 +75,7 @@ export async function refreshStats(projects: Project[], options: RefreshOptions)
   return { store, attempted };
 }
 
-/** Goes through the projects one at a time, so requests to one host never overlap. */
+// One project at a time, so requests to one host never overlap.
 async function runPass(
   projects: Project[],
   store: StatsStore,

@@ -12,7 +12,7 @@ export interface RefreshContext {
   mode: RefreshMode;
   token?: string | undefined;
   blockedUntil: BlockedUntil;
-  /** Epoch ms after which no new fetch starts and a fetch still running is stopped; read against the real clock. */
+  // Read against the real clock, not now.
   deadline: number;
 }
 

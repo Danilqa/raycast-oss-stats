@@ -9,7 +9,6 @@ export class NotFoundError extends Error {
 
 export class RateLimitedError extends Error {
   override name = "RateLimitedError";
-  /** Epoch ms after which the host may be asked again. */
   readonly retryAt: number;
 
   constructor(message: string, retryAt: number) {
@@ -66,7 +65,7 @@ export function ensureOk(response: Response, host: string, notFoundMessage: stri
   if (!response.ok) throw new RequestError(`${host} answered ${response.status}`);
 }
 
-/** `Retry-After` is either a number of seconds or an HTTP date. */
+// Retry-After is a number of seconds or an HTTP date.
 export function retryAfter(response: Response): number | undefined {
   const value = response.headers.get("retry-after");
   if (value === null || value.trim() === "") return undefined;

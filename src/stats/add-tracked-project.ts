@@ -15,10 +15,6 @@ export interface AddedProject {
   stats: ProjectStats;
 }
 
-/**
- * Resolves the project, fetches its stats once and stores both; undefined when cancelled meanwhile.
- * A project that cannot be added is refused before any request that would be thrown away.
- */
 interface AddOptions {
   token?: string | undefined;
   signal: AbortSignal;
@@ -26,6 +22,7 @@ interface AddOptions {
 
 export async function addTrackedProject(input: ProjectInput, options: AddOptions): Promise<AddedProject | undefined> {
   const { token, signal } = options;
+  // Refuse a duplicate or a full list before any request that would be thrown away.
   await ensureCanAdd(identityOf(input));
   const candidate = await resolveProject(input, signal);
   await ensureCanAdd(candidate);
@@ -61,7 +58,7 @@ function identityOf(input: ProjectInput): ProjectIdentity {
   }
 }
 
-/** A package's manifest can name a repository that no longer exists; keep the package and drop the repository. */
+// A package's manifest can name a repository that no longer exists.
 function withoutMissingRepository({ project, stats }: AddedProject): AddedProject {
   if (!project.github || !stats.starsFailure?.notFound) return { project, stats };
   const { owner, repo } = project.github;

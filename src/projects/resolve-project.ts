@@ -6,7 +6,7 @@ import { checkIsSameRepo, parseGitHubRepository } from "./repository-url";
 import { fetchLatestManifest, fetchRepoPackageJson } from "./requests";
 import type { GitHubRepo, Project, ProjectSources } from "./types";
 
-/** Turns what the user typed into a project, without calling api.github.com, so adding spends none of its limit. */
+// Never calls api.github.com, so adding a project spends none of its rate limit.
 export async function resolveProject(input: ProjectInput, signal?: AbortSignal): Promise<Project> {
   switch (input.kind) {
     case "npm": {
@@ -31,7 +31,6 @@ async function fetchManifest(name: string, signal: AbortSignal | undefined) {
   }
 }
 
-/** The npm package published from this repository, if its package.json names one whose manifest points back here. */
 async function findPackageOf(repo: GitHubRepo, signal: AbortSignal | undefined): Promise<string | undefined> {
   try {
     const packageJson = await fetchRepoPackageJson(repo, signal);

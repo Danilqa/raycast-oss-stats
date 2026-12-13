@@ -1,9 +1,9 @@
+// Kept apart, so a caller can tell its own cancellation from the deadline.
 export interface DeadlineSignals {
   caller: AbortSignal | undefined;
   requests: AbortSignal;
 }
 
-/** Runs `work` with signals that abort when the caller's does or when the deadline passes. */
 export async function withDeadline<T>(
   deadline: number,
   caller: AbortSignal | undefined,

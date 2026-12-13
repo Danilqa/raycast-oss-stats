@@ -2,14 +2,13 @@ import type { Color, Image } from "@raycast/api";
 import { Icon } from "@raycast/api";
 import type { ProjectRow } from "./project-rows";
 
-/** Fits both `List.Item.Accessory` and `Widget.Accessory`. */
+// Fits both List.Item.Accessory and Widget.Accessory.
 export interface ProjectRowAccessory {
   icon: Image.ImageLike;
   text?: string;
   tooltip: string;
 }
 
-/** A warning when the row is stale, then its stars and downloads, as Manage Projects and the widget show them. */
 export function projectRowAccessories(row: ProjectRow, warningTint: Color.ColorLike): ProjectRowAccessory[] {
   const accessories: ProjectRowAccessory[] = [];
   if (row.staleNote) {

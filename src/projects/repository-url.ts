@@ -11,7 +11,6 @@ interface PathOptions {
   exact: boolean;
 }
 
-/** Reads an npm `repository` field (a string, or an object with `url`) when it points at github.com. */
 export function parseGitHubRepository(repository: unknown): GitHubRepo | undefined {
   if (typeof repository === "string") return parseGitHubReference(repository);
   if (typeof repository === "object" && repository !== null && "url" in repository) {

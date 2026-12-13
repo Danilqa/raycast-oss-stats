@@ -5,7 +5,6 @@ import type { GitHubRepo, Project } from "./types";
 
 const PROJECTS_KEY = "projects:v1";
 
-/** What is known of a project to add: from the typed input alone, or the resolved project. */
 export interface ProjectIdentity {
   id?: string;
   name: string;
@@ -49,7 +48,6 @@ function checkIsStoredProject(value: unknown): value is Project {
   );
 }
 
-/** Resolves with the stored list when `project` may be added; rejects as `addProject` would. */
 export async function ensureCanAdd(project: ProjectIdentity): Promise<Project[]> {
   const projects = await loadProjects();
   if (projects.some((stored) => checkIsSameProject(stored, project))) throw new DuplicateProjectError(project);
