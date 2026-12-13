@@ -12,7 +12,7 @@ export type RefreshContext = {
   mode: RefreshMode;
   token?: string;
   blockedUntil: BlockedUntil;
-  /** Epoch ms after which no new fetch starts; read against the real clock. */
+  /** Epoch ms after which no new fetch starts and a fetch still running is stopped; read against the real clock. */
   deadline: number;
 };
 
@@ -22,11 +22,20 @@ type MetricAttempt = { changes: ProjectStats; rateLimited: boolean };
 // The caller cancelled a fetch that was under way; the metric stays as it was so the next run finds it still due.
 const CANCELLED: MetricAttempt = { changes: {}, rateLimited: false };
 
+const TOO_LONG = "Took too long";
+
+/**
+ * `caller` is the signal the caller passed; `requests` also aborts at the deadline. They are kept apart because
+ * a cancelled fetch stays due, while one stopped at the deadline is a failure, so a slow network is not retried
+ * on every poll.
+ */
+type RunSignals = { caller: AbortSignal | undefined; requests: AbortSignal };
+
 type MetricRefresher = (
   project: Project,
   previous: ProjectStats | undefined,
   context: RefreshContext,
-  signal: AbortSignal | undefined,
+  signals: RunSignals,
 ) => Promise<MetricAttempt | undefined>;
 
 /** Refreshes whichever metrics of one project are due, without reading or writing the store. */
@@ -36,10 +45,12 @@ export async function refreshProjectStats(
   context: RefreshContext,
   signal?: AbortSignal,
 ): Promise<ProjectStats> {
-  const attempts = await Promise.all([
-    refreshProjectStars(project, previous, context, signal),
-    refreshProjectDownloads(project, previous, context, signal),
-  ]);
+  const attempts = await withDeadline(context.deadline, signal, (signals) =>
+    Promise.all([
+      refreshProjectStars(project, previous, context, signals),
+      refreshProjectDownloads(project, previous, context, signals),
+    ]),
+  );
   return applyChanges(
     previous,
     attempts.map((attempt) => attempt?.changes),
@@ -61,10 +72,12 @@ export async function refreshStats(
     deadline: now + REQUEST_BUDGET_MS,
   };
 
-  const [starsChanges, downloadsChanges] = await Promise.all([
-    runPass(projects, loaded, context, options.signal, refreshProjectStars),
-    runPass(projects, loaded, context, options.signal, refreshProjectDownloads),
-  ]);
+  const [starsChanges, downloadsChanges] = await withDeadline(context.deadline, options.signal, (signals) =>
+    Promise.all([
+      runPass(projects, loaded, context, signals, refreshProjectStars),
+      runPass(projects, loaded, context, signals, refreshProjectDownloads),
+    ]),
+  );
   const attempted = starsChanges.size + downloadsChanges.size;
   if (attempted === 0) {
     return { store: { ...loaded, blockedUntil: initialBlocks }, attempted };
@@ -95,12 +108,12 @@ async function runPass(
   projects: Project[],
   store: StatsStore,
   context: RefreshContext,
-  signal: AbortSignal | undefined,
+  signals: RunSignals,
   refreshMetric: MetricRefresher,
 ): Promise<Map<string, ProjectStats>> {
   const changes = new Map<string, ProjectStats>();
   for (const project of projects) {
-    const attempt = await refreshMetric(project, store.projects[project.id], context, signal);
+    const attempt = await refreshMetric(project, store.projects[project.id], context, signals);
     if (!attempt) {
       continue;
     }
@@ -112,36 +125,36 @@ async function runPass(
   return changes;
 }
 
-const refreshProjectStars: MetricRefresher = async (project, previous, context, signal) => {
+const refreshProjectStars: MetricRefresher = async (project, previous, context, signals) => {
   // With a token there is no fallback, so a blocked api.github.com leaves nothing to call.
   const githubBlocked = context.token !== undefined && isBlocked(context.blockedUntil.github, context.now);
   if (
     !project.github ||
     githubBlocked ||
-    !canStart(context, signal) ||
+    !canStart(context, signals) ||
     !isDue({ fetchedAt: previous?.stars?.fetchedAt, failedAt: previous?.starsFailure?.at }, context.now, context.mode)
   ) {
     return undefined;
   }
   try {
-    const stars = await refreshStars(project.github, previous?.stars, context, signal);
+    const stars = await refreshStars(project.github, previous?.stars, context, signals.requests);
     return { changes: { stars, starsFailure: undefined }, rateLimited: false };
   } catch (error) {
-    if (signal?.aborted) {
+    if (signals.caller?.aborted) {
       return CANCELLED;
     }
     return {
-      changes: { starsFailure: toFailure(error, "Could not refresh stars", context.now) },
+      changes: { starsFailure: toFailure(error, "Could not refresh stars", context.now, signals) },
       rateLimited: error instanceof RateLimitedError,
     };
   }
 };
 
-const refreshProjectDownloads: MetricRefresher = async (project, previous, context, signal) => {
+const refreshProjectDownloads: MetricRefresher = async (project, previous, context, signals) => {
   if (
     !project.npmPackage ||
     isBlocked(context.blockedUntil.npm, context.now) ||
-    !canStart(context, signal) ||
+    !canStart(context, signals) ||
     !isDue(
       { fetchedAt: previous?.downloads?.fetchedAt, failedAt: previous?.downloadsFailure?.at },
       context.now,
@@ -151,24 +164,46 @@ const refreshProjectDownloads: MetricRefresher = async (project, previous, conte
     return undefined;
   }
   try {
-    const downloads = await refreshDownloads(project.npmPackage, previous?.downloads, context.now, undefined, signal);
+    const downloads = await refreshDownloads(
+      project.npmPackage,
+      previous?.downloads,
+      context.now,
+      undefined,
+      signals.requests,
+    );
     return { changes: { downloads, downloadsFailure: undefined }, rateLimited: false };
   } catch (error) {
-    if (signal?.aborted) {
+    if (signals.caller?.aborted) {
       return CANCELLED;
     }
     if (error instanceof RateLimitedError) {
       context.blockedUntil.npm = error.retryAt;
     }
     return {
-      changes: { downloadsFailure: toFailure(error, "Could not refresh downloads", context.now) },
+      changes: { downloadsFailure: toFailure(error, "Could not refresh downloads", context.now, signals) },
       rateLimited: error instanceof RateLimitedError,
     };
   }
 };
 
-function canStart(context: RefreshContext, signal: AbortSignal | undefined): boolean {
-  return !signal?.aborted && Date.now() < context.deadline;
+/** Runs `work` with signals that abort when the caller's does or when the deadline passes. */
+async function withDeadline<T>(
+  deadline: number,
+  caller: AbortSignal | undefined,
+  work: (signals: RunSignals) => Promise<T>,
+): Promise<T> {
+  const budget = new AbortController();
+  // A plain timer rather than AbortSignal.timeout, which test fake timers cannot advance.
+  const timer = setTimeout(() => budget.abort(new Error(TOO_LONG)), Math.max(0, deadline - Date.now()));
+  try {
+    return await work({ caller, requests: caller ? AbortSignal.any([caller, budget.signal]) : budget.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function canStart(context: RefreshContext, signals: RunSignals): boolean {
+  return !signals.requests.aborted && Date.now() < context.deadline;
 }
 
 function isBlocked(blockedUntil: number | undefined, now: number): boolean {
@@ -185,7 +220,10 @@ function activeBlocks(blockedUntil: BlockedUntil, now: number): BlockedUntil {
   return active;
 }
 
-function toFailure(error: unknown, fallbackMessage: string, at: number): FetchFailure {
+function toFailure(error: unknown, fallbackMessage: string, at: number, signals: RunSignals): FetchFailure {
+  if (signals.requests.aborted) {
+    return { message: TOO_LONG, at };
+  }
   const isRequestError =
     error instanceof RequestError || error instanceof NotFoundError || error instanceof RateLimitedError;
   const failure: FetchFailure = { message: isRequestError ? error.message : fallbackMessage, at };

@@ -1,7 +1,10 @@
 export const REFRESH_INTERVAL_MS = 12 * 60 * 60 * 1000;
 export const RETRY_AFTER_FAILURE_MS = 60 * 60 * 1000;
 export const MANUAL_REFRESH_MIN_INTERVAL_MS = 10 * 60 * 1000;
-/** A refresh starts no new request this long after it began; a widget run is killed at 30 s. */
+/**
+ * A refresh starts no new request this long after it began and stops any still running;
+ * a widget run is killed at 30 s.
+ */
 export const REQUEST_BUDGET_MS = 20_000;
 
 export type RefreshMode = "auto" | "manual";

@@ -72,6 +72,18 @@ function context(overrides: Partial<Parameters<typeof refreshProjectStats>[2]> =
   return { now: NOW, mode: "auto" as const, blockedUntil: {}, deadline: NOW + REQUEST_BUDGET_MS, ...overrides };
 }
 
+/** A fetch that never answers on its own and fails as `fetch` does once its signal aborts. */
+function hangUntilAborted(signal: AbortSignal | undefined): Promise<never> {
+  return new Promise((_, reject) => {
+    signal?.addEventListener("abort", () => reject(signal.reason));
+  });
+}
+
+function useFakeClock() {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  vi.setSystemTime(NOW);
+}
+
 const A = project("a");
 const B = project("b");
 const C = project("c");
@@ -118,7 +130,7 @@ describe("refreshStats", () => {
       A.github,
       starsAt(STALE, 7),
       expect.objectContaining({ now: NOW, token: "ghp_x" }),
-      undefined,
+      expect.any(AbortSignal),
     );
     expect(downloads).not.toHaveBeenCalled();
     expect(result.attempted).toBe(1);
@@ -130,7 +142,7 @@ describe("refreshStats", () => {
     const result = await refreshStats([A], { mode: "auto" });
 
     expect(result.attempted).toBe(2);
-    expect(downloads).toHaveBeenCalledWith("a", undefined, NOW, undefined, undefined);
+    expect(downloads).toHaveBeenCalledWith("a", undefined, NOW, undefined, expect.any(AbortSignal));
     expect(saved().projects[A.id]).toEqual({ stars: starsAt(NOW, 100), downloads: downloadsAt(NOW, 500) });
   });
 
@@ -337,7 +349,7 @@ describe("refreshStats", () => {
     expect(bothHostsAtOnce).toBe(true);
   });
 
-  it("passes the signal on and starts no call once it is aborted", async () => {
+  it("passes on a signal that follows the caller's and starts no call once it is aborted", async () => {
     const controller = new AbortController();
     stars.mockImplementation(async () => {
       controller.abort();
@@ -348,7 +360,7 @@ describe("refreshStats", () => {
     const result = await refreshStats([A, B], { mode: "auto", signal: controller.signal });
 
     expect(stars).toHaveBeenCalledTimes(1);
-    expect(stars.mock.calls[0][3]).toBe(controller.signal);
+    expect(stars.mock.calls[0][3]?.aborted).toBe(true);
     expect(result.attempted).toBe(1);
     expect(saved().projects[A.id]).toStrictEqual({ downloads: downloadsAt(FRESH) });
   });
@@ -391,6 +403,47 @@ describe("refreshStats", () => {
       starsFailure: { message: "Could not refresh stars", at: NOW },
       downloads: downloadsAt(FRESH),
     });
+  });
+
+  it("stops a fetch that outlives the budget, records it as a failure and keeps what finished", async () => {
+    useFakeClock();
+    stored({ projects: { [B.id]: { downloads: downloadsAt(STALE, 9) } } });
+    downloads.mockImplementation(async (pkg, _, now, __, signal) =>
+      pkg === "b" ? hangUntilAborted(signal) : downloadsAt(now, 500),
+    );
+    let settled = false;
+
+    const run = refreshStats([A, B], { mode: "auto" }).finally(() => {
+      settled = true;
+    });
+    await vi.advanceTimersByTimeAsync(REQUEST_BUDGET_MS - 1);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    const result = await run;
+
+    expect(Date.now()).toBe(NOW + REQUEST_BUDGET_MS);
+    expect(result.attempted).toBe(4);
+    expect(saved().projects[A.id]).toEqual({ stars: starsAt(NOW, 100), downloads: downloadsAt(NOW, 500) });
+    expect(saved().projects[B.id]).toEqual({
+      stars: starsAt(NOW, 100),
+      downloads: downloadsAt(STALE, 9),
+      downloadsFailure: { message: "Took too long", at: NOW },
+    });
+  });
+
+  it("records nothing for a fetch the caller cancels before the budget runs out", async () => {
+    useFakeClock();
+    const controller = new AbortController();
+    stored({ projects: { [A.id]: { stars: starsAt(FRESH), downloads: downloadsAt(STALE, 9) } } });
+    downloads.mockImplementation(async (_, __, ___, ____, signal) => hangUntilAborted(signal));
+
+    const run = refreshStats([A], { mode: "auto", signal: controller.signal });
+    await vi.advanceTimersByTimeAsync(REQUEST_BUDGET_MS / 2);
+    controller.abort();
+    const result = await run;
+
+    expect(result.attempted).toBe(1);
+    expect(saved().projects[A.id]).toStrictEqual({ stars: starsAt(FRESH), downloads: downloadsAt(STALE, 9) });
   });
 
   it("keeps the stats of a project added to storage during the run", async () => {
@@ -498,6 +551,19 @@ describe("refreshProjectStats", () => {
     expect(stats).toEqual({
       stars: starsAt(FRESH, 7),
       starsFailure: { message: "old", at: FRESH - 1 },
+      downloads: downloadsAt(NOW, 500),
+    });
+  });
+
+  it("stops a fetch still running at the deadline and records it as a failure", async () => {
+    useFakeClock();
+    stars.mockImplementation(async (_, __, ___, signal) => hangUntilAborted(signal));
+
+    const run = refreshProjectStats(A, undefined, context());
+    await vi.advanceTimersByTimeAsync(REQUEST_BUDGET_MS);
+
+    expect(await run).toEqual({
+      starsFailure: { message: "Took too long", at: NOW },
       downloads: downloadsAt(NOW, 500),
     });
   });
