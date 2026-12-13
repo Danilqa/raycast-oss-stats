@@ -35,7 +35,7 @@ export async function fetchDownloads(pkg: string, start: string, end: string, si
   if (typeof downloads !== "number") throw unreadable("npm");
   // npm silently shortens ranges over 18 months by moving the start.
   if (returnedStart !== start) {
-    throw new RequestError(`npm returned downloads from ${String(returnedStart)} instead of ${start}`);
+    throw new RequestError("npm returned incomplete data");
   }
   return downloads;
 }
@@ -62,7 +62,7 @@ export async function fetchGitHubRepo(
   if (response.status === 403) {
     const retryAt = gitHubRetryAt(response);
     if (retryAt !== undefined) throw new RateLimitedError("GitHub rate limit reached", retryAt);
-    throw new RequestError("GitHub answered 403");
+    throw new RequestError("GitHub returned an error (403)");
   }
   ensureOk(response, "GitHub", `No GitHub repository ${repo.owner}/${repo.repo}`);
   const body = await readJson(response, "GitHub", signal);

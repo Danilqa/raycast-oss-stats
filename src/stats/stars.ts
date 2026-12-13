@@ -43,6 +43,6 @@ async function fetchFromGitHub(
     if (result.etag !== undefined) stars.etag = result.etag;
     return stars;
   }
-  if (!cached) throw new RequestError("GitHub answered 304 to a request without an etag");
+  if (!cached) throw new RequestError("Unexpected response from GitHub");
   return { ...cached, fetchedAt: context.now };
 }

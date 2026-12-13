@@ -140,7 +140,7 @@ describe("refreshStats", () => {
 
   it("keeps the old snapshot and records the failure when a fetch fails", async () => {
     stored({ projects: { [A.id]: { stars: starsAt(STALE, 7), downloads: downloadsAt(STALE, 9) } } });
-    stars.mockRejectedValueOnce(new RequestError("GitHub answered 500"));
+    stars.mockRejectedValueOnce(new RequestError("GitHub returned an error (500)"));
     downloads.mockRejectedValueOnce(new NotFoundError('No npm package named "a"'));
 
     const result = await refreshStats([A], { mode: "auto" });
@@ -148,7 +148,7 @@ describe("refreshStats", () => {
     expect(result.attempted).toBe(2);
     expect(saved().projects[A.id]).toEqual({
       stars: starsAt(STALE, 7),
-      starsFailure: { message: "GitHub answered 500", at: NOW },
+      starsFailure: { message: "GitHub returned an error (500)", at: NOW },
       downloads: downloadsAt(STALE, 9),
       downloadsFailure: { message: 'No npm package named "a"', at: NOW, notFound: true },
     });
@@ -159,9 +159,9 @@ describe("refreshStats", () => {
       projects: {
         [A.id]: {
           stars: starsAt(STALE, 7),
-          starsFailure: { message: "GitHub answered 500", at: NOW - 2 * HOUR_MS },
+          starsFailure: { message: "GitHub returned an error (500)", at: NOW - 2 * HOUR_MS },
           downloads: downloadsAt(STALE, 9),
-          downloadsFailure: { message: "npm answered 500", at: NOW - 2 * HOUR_MS },
+          downloadsFailure: { message: "npm returned an error (500)", at: NOW - 2 * HOUR_MS },
         },
       },
     });
@@ -388,7 +388,7 @@ describe("refreshStats", () => {
     const controller = new AbortController();
     const previousStars = {
       stars: starsAt(STALE, 7),
-      starsFailure: { message: "GitHub answered 500", at: NOW - 2 * HOUR_MS },
+      starsFailure: { message: "GitHub returned an error (500)", at: NOW - 2 * HOUR_MS },
     };
     stored({ projects: { [A.id]: { ...previousStars, downloads: downloadsAt(STALE, 9) } } });
     let hasDownloadsFinished = false;
@@ -419,7 +419,7 @@ describe("refreshStats", () => {
 
     expect(saved().projects[A.id]).toEqual({
       stars: starsAt(STALE, 7),
-      starsFailure: { message: "Could not refresh stars", at: NOW },
+      starsFailure: { message: "Unexpected error", at: NOW },
       downloads: downloadsAt(FRESH),
     });
   });
@@ -533,11 +533,11 @@ describe("refreshProjectStats", () => {
   });
 
   it("does not mark a transient failure as not found", async () => {
-    stars.mockRejectedValueOnce(new RequestError("GitHub did not respond"));
+    stars.mockRejectedValueOnce(new RequestError("GitHub didn't respond"));
 
     const stats = await refreshProjectStats(A, undefined, context());
 
-    expect(stats.starsFailure).toEqual({ message: "GitHub did not respond", at: NOW });
+    expect(stats.starsFailure).toEqual({ message: "GitHub didn't respond", at: NOW });
   });
 
   it("uses a plain sentence for any other error", async () => {
@@ -545,7 +545,7 @@ describe("refreshProjectStats", () => {
 
     const stats = await refreshProjectStats(A, undefined, context());
 
-    expect(stats.downloadsFailure).toEqual({ message: "Could not refresh downloads", at: NOW });
+    expect(stats.downloadsFailure).toEqual({ message: "Unexpected error", at: NOW });
   });
 
   it("sets the npm block on an npm rate limit", async () => {

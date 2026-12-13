@@ -41,7 +41,9 @@ describe("fetchDownloads", () => {
   it("rejects a range npm silently clamped", async () => {
     respond(200, { downloads: 900, start: "2024-06-14", end: "2025-12-31", package: "node-file-router" });
 
-    await expect(fetchDownloads("node-file-router", "2023-01-01", "2025-12-31")).rejects.toThrow(RequestError);
+    await expect(fetchDownloads("node-file-router", "2023-01-01", "2025-12-31")).rejects.toThrow(
+      new RequestError("npm returned incomplete data"),
+    );
   });
 
   it("maps an unknown package to NotFoundError", async () => {
@@ -70,7 +72,7 @@ describe("fetchDownloads", () => {
     respond(503, "busy");
 
     await expect(fetchDownloads("node-file-router", "2023-01-01", "2023-12-31")).rejects.toThrow(
-      new RequestError("npm answered 503"),
+      new RequestError("npm returned an error (503)"),
     );
   });
 
@@ -78,7 +80,7 @@ describe("fetchDownloads", () => {
     fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
 
     await expect(fetchDownloads("node-file-router", "2023-01-01", "2023-12-31")).rejects.toThrow(
-      new RequestError("npm did not respond"),
+      new RequestError("npm didn't respond"),
     );
   });
 
@@ -86,14 +88,16 @@ describe("fetchDownloads", () => {
     fetchMock.mockRejectedValueOnce(new DOMException("The operation was aborted due to timeout", "TimeoutError"));
 
     await expect(fetchDownloads("node-file-router", "2023-01-01", "2023-12-31")).rejects.toThrow(
-      new RequestError("npm did not respond"),
+      new RequestError("npm didn't respond"),
     );
   });
 
   it("maps an unreadable body to RequestError", async () => {
     respond(200, "<html>");
 
-    await expect(fetchDownloads("node-file-router", "2023-01-01", "2023-12-31")).rejects.toThrow(RequestError);
+    await expect(fetchDownloads("node-file-router", "2023-01-01", "2023-12-31")).rejects.toThrow(
+      new RequestError("Unexpected response from npm"),
+    );
   });
 });
 
@@ -198,19 +202,19 @@ describe("fetchGitHubRepo", () => {
   it("maps 403 that is not a rate limit to RequestError", async () => {
     respond(403, { message: "Forbidden" }, { "x-ratelimit-remaining": "42" });
 
-    await expect(fetchGitHubRepo(REPO, {})).rejects.toThrow(new RequestError("GitHub answered 403"));
+    await expect(fetchGitHubRepo(REPO, {})).rejects.toThrow(new RequestError("GitHub returned an error (403)"));
   });
 
   it("maps a server error to RequestError", async () => {
     respond(500, "oops");
 
-    await expect(fetchGitHubRepo(REPO, {})).rejects.toThrow(new RequestError("GitHub answered 500"));
+    await expect(fetchGitHubRepo(REPO, {})).rejects.toThrow(new RequestError("GitHub returned an error (500)"));
   });
 
   it("maps a network failure to RequestError", async () => {
     fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
 
-    await expect(fetchGitHubRepo(REPO, {})).rejects.toThrow(new RequestError("GitHub did not respond"));
+    await expect(fetchGitHubRepo(REPO, {})).rejects.toThrow(new RequestError("GitHub didn't respond"));
   });
 });
 
@@ -231,7 +235,7 @@ describe("fetchUnghStars", () => {
   it("maps a server error to RequestError", async () => {
     respond(502, "bad gateway");
 
-    await expect(fetchUnghStars(REPO)).rejects.toThrow(new RequestError("ungh.cc answered 502"));
+    await expect(fetchUnghStars(REPO)).rejects.toThrow(new RequestError("ungh.cc returned an error (502)"));
   });
 
   it("maps 429 to RateLimitedError", async () => {

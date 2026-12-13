@@ -29,7 +29,7 @@ export function ManageProjectsPage() {
   const { pop } = useNavigation();
 
   useEffect(() => {
-    if (error) void showFailureToast(error, { title: "Could not read your projects" });
+    if (error) void showFailureToast(error, { title: "Couldn't load your projects" });
   }, [error]);
 
   async function refreshAll() {
@@ -51,21 +51,21 @@ export function ManageProjectsPage() {
       await moveProject(row.project.id, direction);
       reload();
     } catch (moveError) {
-      await showFailureToast(moveError, { title: `Could not move ${row.project.name}` });
+      await showFailureToast(moveError, { title: `Couldn't move ${row.project.name}` });
     }
   }
 
   async function remove(row: ProjectRow) {
     const isConfirmed = await confirmAlert({
       title: `Remove ${row.project.name}?`,
-      message: "Its stats are deleted too.",
+      message: "This also removes its saved stats.",
       primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
     });
     if (!isConfirmed) return;
     try {
       await removeProject(row.project.id);
     } catch (removeError) {
-      await showFailureToast(removeError, { title: `Could not remove ${row.project.name}` });
+      await showFailureToast(removeError, { title: `Couldn't remove ${row.project.name}` });
       return;
     }
     try {
@@ -98,8 +98,8 @@ export function ManageProjectsPage() {
       {!isLoading && (
         <List.EmptyView
           icon={Icon.Star}
-          title="No Projects Yet"
-          description="Add an npm package or a GitHub repository to track its stars and downloads."
+          title="No projects yet"
+          description="Add a project to see its stars and downloads."
           actions={<ActionPanel>{addProjectAction}</ActionPanel>}
         />
       )}

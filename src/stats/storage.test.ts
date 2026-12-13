@@ -59,7 +59,7 @@ describe("saveStatsStore", () => {
         "npm:react": {
           stars: { count: 10, fetchedAt: 1, source: "github", etag: '"e"' },
           downloads: { years: { "2025": { downloads: 5, final: true } }, fetchedAt: 2 },
-          downloadsFailure: { message: "npm answered 500", at: 3 },
+          downloadsFailure: { message: "npm returned an error (500)", at: 3 },
         },
       },
       blockedUntil: { npm: 4 },

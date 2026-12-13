@@ -52,7 +52,7 @@ describe("toProjectRows", () => {
       project: BOTH,
       title: "node-file-router",
       stars: { text: "207", tooltip: "207 stars on GitHub" },
-      downloads: { text: "90.1K", tooltip: "90,088 downloads on npm, all time" },
+      downloads: { text: "90.1K", tooltip: "90,088 all-time npm downloads" },
       repoUrl: "https://github.com/Danilqa/node-file-router",
       npmUrl: "https://www.npmjs.com/package/node-file-router",
     });
@@ -63,7 +63,7 @@ describe("toProjectRows", () => {
 
     expect(row.stars).toBeUndefined();
     expect(row.repoUrl).toBeUndefined();
-    expect(row.downloads).toEqual({ text: "1", tooltip: "1 download on npm, all time" });
+    expect(row.downloads).toEqual({ text: "1", tooltip: "1 all-time npm download" });
   });
 
   it("leaves out downloads and the npm link for a project without a package", () => {
@@ -126,19 +126,17 @@ describe("toProjectRows", () => {
     );
 
     expect(row.stars?.text).toBe("207");
-    expect(row.staleNote).toBe(
-      `Couldn't refresh stars (GitHub rate limit reached). Showing stars from ${formatTimestamp(EARLIER)}.`,
-    );
+    expect(row.staleNote).toBe(`Stars are from ${formatTimestamp(EARLIER)}. GitHub rate limit reached.`);
   });
 
   it("says a metric never loaded when its only attempt failed", () => {
     const row = firstRow(
       [NPM_ONLY],
-      store({ [NPM_ONLY.id]: { downloadsFailure: { message: "npm did not respond", at: NOW } } }),
+      store({ [NPM_ONLY.id]: { downloadsFailure: { message: "npm didn't respond", at: NOW } } }),
     );
 
     expect(row.downloads).toEqual({ text: "—", tooltip: "Not loaded yet" });
-    expect(row.staleNote).toBe("Couldn't load downloads (npm did not respond).");
+    expect(row.staleNote).toBe("Downloads didn't load. npm didn't respond.");
   });
 
   it("describes both failures when both metrics failed", () => {
@@ -146,16 +144,66 @@ describe("toProjectRows", () => {
       [BOTH],
       store({
         [BOTH.id]: {
-          starsFailure: { message: "GitHub answered 500", at: NOW },
+          starsFailure: { message: "GitHub returned an error (500)", at: NOW },
           downloads: downloads(5),
-          downloadsFailure: { message: "npm answered 503", at: NOW },
+          downloadsFailure: { message: "npm returned an error (503)", at: NOW },
         },
       }),
     );
 
     expect(row.staleNote).toBe(
-      "Couldn't load stars (GitHub answered 500). " +
-        `Couldn't refresh downloads (npm answered 503). Showing downloads from ${formatTimestamp(EARLIER)}.`,
+      "Stars didn't load. GitHub returned an error (500). " +
+        `Downloads are from ${formatTimestamp(EARLIER)}. npm returned an error (503).`,
+    );
+  });
+
+  it("describes both failures when neither metric has loaded", () => {
+    const row = firstRow(
+      [BOTH],
+      store({
+        [BOTH.id]: {
+          starsFailure: { message: "GitHub didn't respond", at: NOW },
+          downloadsFailure: { message: "Took too long", at: NOW },
+        },
+      }),
+    );
+
+    expect(row.staleNote).toBe("Stars didn't load. GitHub didn't respond. Downloads didn't load. Took too long.");
+  });
+
+  it("describes both failures when both metrics show older numbers", () => {
+    const row = firstRow(
+      [BOTH],
+      store({
+        [BOTH.id]: {
+          stars: stars(207),
+          starsFailure: { message: "GitHub rate limit reached", at: NOW },
+          downloads: downloads(5),
+          downloadsFailure: { message: "npm rate limit reached", at: NOW },
+        },
+      }),
+    );
+
+    expect(row.staleNote).toBe(
+      `Stars are from ${formatTimestamp(EARLIER)}. GitHub rate limit reached. ` +
+        `Downloads are from ${formatTimestamp(EARLIER)}. npm rate limit reached.`,
+    );
+  });
+
+  it("adds no second full stop to a reason that already ends with one", () => {
+    const row = firstRow(
+      [BOTH],
+      store({
+        [BOTH.id]: {
+          stars: stars(207),
+          starsFailure: { message: "GitHub is down.", at: NOW },
+          downloadsFailure: { message: "npm is down.", at: NOW },
+        },
+      }),
+    );
+
+    expect(row.staleNote).toBe(
+      `Stars are from ${formatTimestamp(EARLIER)}. GitHub is down. Downloads didn't load. npm is down.`,
     );
   });
 

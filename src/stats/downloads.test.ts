@@ -152,12 +152,12 @@ describe("refreshDownloads", () => {
 
   it("rejects when any year fails and stops requesting", async () => {
     const fetchRange = vi.fn<FetchRange>((_pkg, start) => {
-      if (start.startsWith("2020")) return Promise.reject(new RequestError("npm answered 503"));
+      if (start.startsWith("2020")) return Promise.reject(new RequestError("npm returned an error (503)"));
       return Promise.resolve(1);
     });
 
     await expect(refreshDownloads("node-file-router", undefined, FIRST_SYNC, fetchRange)).rejects.toThrow(
-      "npm answered 503",
+      "npm returned an error (503)",
     );
     expect(fetchRange).toHaveBeenCalledTimes(6);
   });

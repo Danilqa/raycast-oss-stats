@@ -8,13 +8,7 @@ import { addTrackedProject } from "../stats/add-tracked-project";
 import { toStatsSummary } from "../stats/project-rows";
 import { getErrorMessage } from "../utils/error";
 
-const INVALID_INPUT = "Enter an npm package name, a GitHub URL or owner/repo";
-const ACCEPTED_FORMS = [
-  "Enter one of:",
-  "• An npm package name: node-file-router",
-  "• A GitHub URL: https://github.com/Danilqa/node-file-router",
-  "• A GitHub owner/repo: Danilqa/node-file-router",
-].join("\n");
+const INVALID_INPUT = "Enter an npm package, a GitHub URL or owner/repo";
 
 interface AddProjectPageProps {
   onAdded?: (project: Project) => void;
@@ -44,7 +38,7 @@ export function AddProjectPage({ onAdded }: AddProjectPageProps) {
     }
     isAddingRef.current = true;
     setIsAdding(true);
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Looking up project…" });
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Adding project…" });
     await add(input, signal, toast).finally(() => {
       isAddingRef.current = false;
       setIsAdding(false);
@@ -70,7 +64,7 @@ export function AddProjectPage({ onAdded }: AddProjectPageProps) {
         return;
       }
       toast.style = Toast.Style.Failure;
-      toast.title = "Could not add project";
+      toast.title = "Couldn't add project";
       toast.message = getErrorMessage(error);
     }
   }
@@ -95,7 +89,6 @@ export function AddProjectPage({ onAdded }: AddProjectPageProps) {
           setInputError(undefined);
         }}
       />
-      <Form.Description text={ACCEPTED_FORMS} />
     </Form>
   );
 }

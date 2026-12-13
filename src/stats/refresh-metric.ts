@@ -29,6 +29,7 @@ export type MetricRefresher = (
 ) => Promise<MetricAttempt | undefined>;
 
 export const TOO_LONG = "Took too long";
+const UNEXPECTED_ERROR = "Unexpected error";
 
 const CANCELLED: MetricAttempt = { changes: {}, isRateLimited: false };
 
@@ -49,7 +50,7 @@ export const refreshProjectStars: MetricRefresher = async (project, previous, co
   } catch (error) {
     if (signals.caller?.aborted) return CANCELLED;
     return {
-      changes: { starsFailure: toFailure(error, "Could not refresh stars", context.now, signals) },
+      changes: { starsFailure: toFailure(error, context.now, signals) },
       isRateLimited: error instanceof RateLimitedError,
     };
   }
@@ -77,7 +78,7 @@ export const refreshProjectDownloads: MetricRefresher = async (project, previous
     if (signals.caller?.aborted) return CANCELLED;
     if (error instanceof RateLimitedError) context.blockedUntil.npm = error.retryAt;
     return {
-      changes: { downloadsFailure: toFailure(error, "Could not refresh downloads", context.now, signals) },
+      changes: { downloadsFailure: toFailure(error, context.now, signals) },
       isRateLimited: error instanceof RateLimitedError,
     };
   }
@@ -98,11 +99,11 @@ function checkCanStart(context: RefreshContext, signals: DeadlineSignals): boole
   return !signals.requests.aborted && Date.now() < context.deadline;
 }
 
-function toFailure(error: unknown, fallbackMessage: string, at: number, signals: DeadlineSignals): FetchFailure {
+function toFailure(error: unknown, at: number, signals: DeadlineSignals): FetchFailure {
   if (signals.requests.aborted) return { message: TOO_LONG, at };
   const isRequestError =
     error instanceof RequestError || error instanceof NotFoundError || error instanceof RateLimitedError;
-  const failure: FetchFailure = { message: isRequestError ? error.message : fallbackMessage, at };
+  const failure: FetchFailure = { message: isRequestError ? error.message : UNEXPECTED_ERROR, at };
   if (error instanceof NotFoundError) failure.notFound = true;
   return failure;
 }

@@ -17,13 +17,13 @@
     {
       "name": "add-project",
       "title": "Add Project",
-      "description": "Add an npm package or GitHub repository to track.",
+      "description": "Track an npm package or a GitHub repository.",
       "mode": "view"
     },
     {
       "name": "manage-projects",
       "title": "Manage Projects",
-      "description": "See, refresh and remove the projects you track.",
+      "description": "Reorder, refresh or remove your projects.",
       "mode": "view"
     }
   ],
@@ -39,7 +39,7 @@
     {
       "name": "githubToken",
       "title": "GitHub Token",
-      "description": "Optional. Needs no scopes for public repositories and raises the GitHub limit from 60 to 5,000 requests per hour.",
+      "description": "Optional. Raises GitHub's limit from 60 to 5,000 requests an hour. No scopes needed.",
       "type": "password",
       "required": false
     }
