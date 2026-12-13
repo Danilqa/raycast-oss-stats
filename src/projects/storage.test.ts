@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addProject,
   DuplicateProjectError,
+  ensureCanAdd,
   loadProjects,
   moveProject,
   ProjectLimitError,
@@ -129,6 +130,49 @@ describe("addProject", () => {
     await store(Array.from({ length: MAX_PROJECTS - 1 }, (_, index) => npmProject(`package-${index}`)));
 
     expect(await addProject(npmProject("last"))).toHaveLength(MAX_PROJECTS);
+  });
+});
+
+describe("ensureCanAdd", () => {
+  it("returns the stored list when the project can be added", async () => {
+    const stored = [npmProject("react")];
+    await store(stored);
+
+    expect(await ensureCanAdd({ name: "vue", npmPackage: "vue" })).toEqual(stored);
+  });
+
+  it("rejects a package already stored, by its name alone and ignoring case", async () => {
+    await store([npmProject("JSONStream")]);
+
+    await expect(ensureCanAdd({ name: "jsonstream", npmPackage: "jsonstream" })).rejects.toThrow(
+      new DuplicateProjectError({ name: "jsonstream" }),
+    );
+  });
+
+  it("rejects a repository already stored, by owner and repo alone", async () => {
+    await store([npmProject("node-file-router", { owner: "Danilqa", repo: "node-file-router" })]);
+
+    await expect(
+      ensureCanAdd({ name: "node-file-router", github: { owner: "danilqa", repo: "Node-File-Router" } }),
+    ).rejects.toBeInstanceOf(DuplicateProjectError);
+  });
+
+  it("rejects a project whose id is already stored", async () => {
+    await store([githubProject("o", "r")]);
+
+    await expect(ensureCanAdd({ id: "github:o/r", name: "r" })).rejects.toBeInstanceOf(DuplicateProjectError);
+  });
+
+  it(`rejects any project when ${MAX_PROJECTS} are stored`, async () => {
+    await store(Array.from({ length: MAX_PROJECTS }, (_, i) => npmProject(`p${i}`)));
+
+    await expect(ensureCanAdd({ name: "vue", npmPackage: "vue" })).rejects.toBeInstanceOf(ProjectLimitError);
+  });
+
+  it("reports a duplicate before the limit, like addProject", async () => {
+    await store(Array.from({ length: MAX_PROJECTS }, (_, i) => npmProject(`p${i}`)));
+
+    await expect(ensureCanAdd({ name: "p0", npmPackage: "p0" })).rejects.toBeInstanceOf(DuplicateProjectError);
   });
 });
 

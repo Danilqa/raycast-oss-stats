@@ -1,10 +1,13 @@
 import { LocalStorage } from "@raycast/api";
-import { isSameRepo, MAX_PROJECTS, Project } from "./types";
+import { GitHubRepo, isSameRepo, MAX_PROJECTS, Project } from "./types";
 
 const PROJECTS_KEY = "projects:v1";
 
+/** What is known of a project to add: from the typed input alone, or the resolved project. */
+export type ProjectIdentity = { id?: string; name: string; npmPackage?: string; github?: GitHubRepo };
+
 export class DuplicateProjectError extends Error {
-  constructor(project: Project) {
+  constructor(project: Pick<Project, "name">) {
     super(`${project.name} is already in your list`);
     this.name = "DuplicateProjectError";
   }
@@ -30,7 +33,8 @@ export async function loadProjects(): Promise<Project[]> {
   }
 }
 
-export async function addProject(project: Project): Promise<Project[]> {
+/** Resolves with the stored list when `project` may be added; rejects as `addProject` would. */
+export async function ensureCanAdd(project: ProjectIdentity): Promise<Project[]> {
   const projects = await loadProjects();
   if (projects.some((stored) => isSameProject(stored, project))) {
     throw new DuplicateProjectError(project);
@@ -38,6 +42,11 @@ export async function addProject(project: Project): Promise<Project[]> {
   if (projects.length >= MAX_PROJECTS) {
     throw new ProjectLimitError();
   }
+  return projects;
+}
+
+export async function addProject(project: Project): Promise<Project[]> {
+  const projects = await ensureCanAdd(project);
   return saveProjects([...projects, project]);
 }
 
@@ -63,7 +72,7 @@ async function saveProjects(projects: Project[]): Promise<Project[]> {
   return projects;
 }
 
-function isSameProject(a: Project, b: Project): boolean {
+function isSameProject(a: Project, b: ProjectIdentity): boolean {
   return (
     a.id === b.id ||
     (a.npmPackage !== undefined && a.npmPackage.toLowerCase() === b.npmPackage?.toLowerCase()) ||

@@ -1,0 +1,75 @@
+import { REQUEST_BUDGET_MS } from "../stats/refresh-policy";
+import { RefreshContext, refreshProjectStats } from "../stats/refresh-stats";
+import { loadStatsStore, saveProjectStats } from "../stats/storage";
+import { BlockedUntil, ProjectStats } from "../stats/types";
+import { ProjectInput } from "./project-input";
+import { resolveProject } from "./resolve-project";
+import { addProject, ensureCanAdd, ProjectIdentity } from "./storage";
+import { Project } from "./types";
+
+export type AddedProject = { project: Project; stats: ProjectStats };
+
+/**
+ * Resolves the project, fetches its stats once and stores both; undefined when cancelled meanwhile.
+ * A project that cannot be added is refused before any request that would be thrown away.
+ */
+export async function addTrackedProject(
+  input: ProjectInput,
+  options: { token?: string; signal: AbortSignal },
+): Promise<AddedProject | undefined> {
+  const { token, signal } = options;
+  await ensureCanAdd(identityOf(input));
+  const candidate = await resolveProject(input, signal);
+  await ensureCanAdd(candidate);
+  const { blockedUntil } = await loadStatsStore();
+  const now = Date.now();
+  const context: RefreshContext = {
+    now,
+    mode: "manual",
+    token,
+    blockedUntil: { ...blockedUntil },
+    deadline: now + REQUEST_BUDGET_MS,
+  };
+  const stats = await refreshProjectStats(candidate, undefined, context, signal);
+  if (signal.aborted) {
+    return undefined;
+  }
+  const added = withoutMissingRepository({ project: candidate, stats });
+  await addProject(added.project);
+  try {
+    await saveProjectStats(added.project.id, added.stats, newBlocks(blockedUntil, context.blockedUntil));
+  } catch {
+    // The project is in the list, which is what counts; its missing stats are fetched on the next refresh.
+  }
+  return added;
+}
+
+function identityOf(input: ProjectInput): ProjectIdentity {
+  return input.kind === "npm"
+    ? { name: input.name, npmPackage: input.name }
+    : { name: input.repo.repo, github: input.repo };
+}
+
+/** A package's manifest can name a repository that no longer exists; keep the package and drop the repository. */
+function withoutMissingRepository({ project, stats }: AddedProject): AddedProject {
+  if (!project.github || !stats.starsFailure?.notFound) {
+    return { project, stats };
+  }
+  const { owner, repo } = project.github;
+  if (!project.npmPackage) {
+    throw new Error(`No GitHub repository ${owner}/${repo}`);
+  }
+  const { id, name, npmPackage, addedAt } = project;
+  const { downloads, downloadsFailure } = stats;
+  return { project: { id, name, npmPackage, addedAt }, stats: { downloads, downloadsFailure } };
+}
+
+function newBlocks(before: BlockedUntil, after: BlockedUntil): BlockedUntil {
+  const changed: BlockedUntil = {};
+  for (const host of ["github", "npm"] as const) {
+    if (after[host] !== before[host]) {
+      changed[host] = after[host];
+    }
+  }
+  return changed;
+}
