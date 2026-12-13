@@ -62,7 +62,7 @@ export function ensureOk(response: Response, host: string, notFoundMessage: stri
       retryAfter(response) ?? Date.now() + RATE_LIMIT_FALLBACK_MS,
     );
   }
-  if (!response.ok) throw new RequestError(`${host} answered ${response.status}`);
+  if (!response.ok) throw new RequestError(`${host} returned an error (${response.status})`);
 }
 
 export function retryAfter(response: Response): number | undefined {
@@ -75,10 +75,10 @@ export function retryAfter(response: Response): number | undefined {
 }
 
 export function unreadable(host: string): RequestError {
-  return new RequestError(`${host} sent an unreadable response`);
+  return new RequestError(`Unexpected response from ${host}`);
 }
 
 function noResponse(host: string, signal: AbortSignal | undefined): unknown {
   // Pass the caller's abort through, so a cancelled fetch is not counted as a failure.
-  return signal?.aborted ? signal.reason : new RequestError(`${host} did not respond`);
+  return signal?.aborted ? signal.reason : new RequestError(`${host} didn't respond`);
 }

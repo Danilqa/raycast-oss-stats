@@ -80,9 +80,9 @@ describe("resolveProject from an npm package", () => {
   });
 
   it("passes any other lookup failure on", async () => {
-    manifest.mockRejectedValueOnce(new RequestError("npm did not respond"));
+    manifest.mockRejectedValueOnce(new RequestError("npm didn't respond"));
 
-    await expect(resolveProject({ kind: "npm", name: "react" })).rejects.toThrow("npm did not respond");
+    await expect(resolveProject({ kind: "npm", name: "react" })).rejects.toThrow("npm didn't respond");
   });
 });
 
@@ -151,7 +151,7 @@ describe("resolveProject from a GitHub repository", () => {
   });
 
   it("tracks stars only when looking for the package fails", async () => {
-    packageJson.mockRejectedValueOnce(new RequestError("GitHub did not respond"));
+    packageJson.mockRejectedValueOnce(new RequestError("GitHub didn't respond"));
 
     expect(await resolveProject({ kind: "github", repo: REPO })).toEqual(STARS_ONLY);
   });

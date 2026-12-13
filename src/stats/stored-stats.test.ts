@@ -6,7 +6,7 @@ const FULL: StatsStore = {
   projects: {
     "npm:react": {
       stars: { count: 10, fetchedAt: 1, source: "github", etag: '"e"' },
-      starsFailure: { message: "GitHub answered 500", at: 2 },
+      starsFailure: { message: "GitHub returned an error (500)", at: 2 },
       downloads: {
         years: { "2025": { downloads: 5, final: true }, "2026": { downloads: 7, final: false } },
         fetchedAt: 3,
@@ -76,7 +76,7 @@ describe("parseStatsStore", () => {
 
   it.each([
     ["no message", { at: 1 }],
-    ["no time", { message: "npm answered 500" }],
+    ["no time", { message: "npm returned an error (500)" }],
   ])("drops a failure with %s", (_, failure) => {
     const value = { projects: { "npm:a": { starsFailure: failure, downloadsFailure: failure } } };
 

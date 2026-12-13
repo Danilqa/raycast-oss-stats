@@ -3,8 +3,8 @@ import { summarizeRefresh } from "./refresh-summary";
 
 const SOME_STALE = {
   isFailure: true,
-  title: "Some stats could not be refreshed",
-  message: "They will be retried later. Hover the warning icon on a project to see why.",
+  title: "Some stats didn't refresh",
+  message: "Retrying later. Hover a warning icon to see why.",
 };
 
 describe("summarizeRefresh", () => {
@@ -12,7 +12,7 @@ describe("summarizeRefresh", () => {
     expect(summarizeRefresh({ attempted: 0, staleRows: 0 })).toEqual({
       isFailure: false,
       title: "Already up to date",
-      message: "Stats refresh at most every 10 minutes",
+      message: "You can refresh every 10 minutes.",
     });
   });
 

@@ -79,7 +79,7 @@ describe("fetchRepoPackageJson", () => {
   it("maps a server error to RequestError", async () => {
     respond(503, "busy");
 
-    await expect(fetchRepoPackageJson(REPO)).rejects.toThrow(new RequestError("GitHub answered 503"));
+    await expect(fetchRepoPackageJson(REPO)).rejects.toThrow(new RequestError("GitHub returned an error (503)"));
   });
 
   it("maps 429 to RateLimitedError", async () => {

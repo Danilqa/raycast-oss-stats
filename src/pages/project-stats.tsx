@@ -39,9 +39,9 @@ export function ProjectStatsPage() {
       }
     >
       {error ? (
-        <Widget.EmptyState title="Couldn't Load Projects" subtitle={error.message} />
+        <Widget.EmptyState title="Couldn't load projects" subtitle={error.message} />
       ) : (
-        <Widget.EmptyState title="No Projects" subtitle="Run Add Project to track one" />
+        <Widget.EmptyState title="No projects yet" subtitle="Run Add Project to track one" />
       )}
       {rows.slice(0, MAX_PROJECTS).map((row) => (
         <Widget.List.Item
@@ -76,6 +76,6 @@ async function openCommand(name: string, title: string) {
   try {
     await launchCommand({ name, type: LaunchType.UserInitiated });
   } catch (error) {
-    await showFailureToast(error, { title: `Could not open ${title}` });
+    await showFailureToast(error, { title: `Couldn't open ${title}` });
   }
 }

@@ -54,13 +54,13 @@ function toProjectRow(project: Project, title: string, stats: ProjectStats): Pro
     const { owner, repo } = project.github;
     row.repoUrl = `https://github.com/${owner}/${repo}`;
     row.stars = stats.stars ? starsMetric(stats.stars.count, stats.stars.source) : NOT_LOADED;
-    if (stats.starsFailure) staleNotes.push(staleNote("stars", stats.starsFailure, stats.stars?.fetchedAt));
+    if (stats.starsFailure) staleNotes.push(staleNote("Stars", stats.starsFailure, stats.stars?.fetchedAt));
   }
   if (project.npmPackage) {
     row.npmUrl = `https://www.npmjs.com/package/${project.npmPackage}`;
     row.downloads = stats.downloads ? downloadsMetric(totalDownloads(stats.downloads)) : NOT_LOADED;
     if (stats.downloadsFailure) {
-      staleNotes.push(staleNote("downloads", stats.downloadsFailure, stats.downloads?.fetchedAt));
+      staleNotes.push(staleNote("Downloads", stats.downloadsFailure, stats.downloads?.fetchedAt));
     }
   }
   if (staleNotes.length > 0) row.staleNote = staleNotes.join(" ");
@@ -73,10 +73,12 @@ function starsMetric(count: number, source: "github" | "ungh"): Metric {
 }
 
 function downloadsMetric(total: number): Metric {
-  return { text: formatCount(total), tooltip: `${formatExactCount(total, "download")} on npm, all time` };
+  return { text: formatCount(total), tooltip: formatExactCount(total, "all-time npm download") };
 }
 
-function staleNote(metric: "stars" | "downloads", failure: FetchFailure, shownFrom: number | undefined): string {
-  if (shownFrom === undefined) return `Couldn't load ${metric} (${failure.message}).`;
-  return `Couldn't refresh ${metric} (${failure.message}). Showing ${metric} from ${formatTimestamp(shownFrom)}.`;
+function staleNote(metric: "Stars" | "Downloads", failure: FetchFailure, shownFrom: number | undefined): string {
+  const hasFullStop = failure.message.endsWith(".");
+  const reason = hasFullStop ? failure.message : `${failure.message}.`;
+  if (shownFrom === undefined) return `${metric} didn't load. ${reason}`;
+  return `${metric} are from ${formatTimestamp(shownFrom)}. ${reason}`;
 }
