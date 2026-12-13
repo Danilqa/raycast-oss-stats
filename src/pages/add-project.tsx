@@ -24,7 +24,7 @@ export function AddProjectPage({ onAdded }: AddProjectPageProps) {
   const [text, setText] = useState("");
   const [inputError, setInputError] = useState<string>();
   const [isAdding, setIsAdding] = useState(false);
-  const adding = useRef(false);
+  const isAddingRef = useRef(false);
   const lifetime = useRef<AbortSignal | undefined>(undefined);
 
   useEffect(() => {
@@ -36,17 +36,17 @@ export function AddProjectPage({ onAdded }: AddProjectPageProps) {
 
   async function submit() {
     const signal = lifetime.current;
-    if (adding.current || !signal) return;
+    if (isAddingRef.current || !signal) return;
     const input = parseProjectInput(text);
     if (!input) {
       setInputError(INVALID_INPUT);
       return;
     }
-    adding.current = true;
+    isAddingRef.current = true;
     setIsAdding(true);
     const toast = await showToast({ style: Toast.Style.Animated, title: "Looking up project…" });
     await add(input, signal, toast).finally(() => {
-      adding.current = false;
+      isAddingRef.current = false;
       setIsAdding(false);
     });
   }

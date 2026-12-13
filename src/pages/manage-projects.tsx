@@ -35,8 +35,8 @@ export function ManageProjectsPage() {
   async function refreshAll() {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Refreshing stats…" });
     try {
-      const { failed, title, message } = summarizeRefresh(await refresh());
-      toast.style = failed ? Toast.Style.Failure : Toast.Style.Success;
+      const { isFailure, title, message } = summarizeRefresh(await refresh());
+      toast.style = isFailure ? Toast.Style.Failure : Toast.Style.Success;
       toast.title = title;
       toast.message = message;
     } catch (refreshError) {
