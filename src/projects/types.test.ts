@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectId } from "./types";
+import { isSameRepo, projectId } from "./types";
 
 describe("projectId", () => {
   it.each([
@@ -14,4 +14,19 @@ describe("projectId", () => {
   it("throws when the project has neither an npm package nor a GitHub repo", () => {
     expect(() => projectId({})).toThrow();
   });
+});
+
+describe("isSameRepo", () => {
+  it("matches owner and repo ignoring case", () => {
+    expect(
+      isSameRepo({ owner: "Danilqa", repo: "node-file-router" }, { owner: "danilqa", repo: "Node-File-Router" }),
+    ).toBe(true);
+  });
+
+  it.each([[{ owner: "other", repo: "node-file-router" }], [{ owner: "Danilqa", repo: "router" }]])(
+    "tells %o apart",
+    (other) => {
+      expect(isSameRepo({ owner: "Danilqa", repo: "node-file-router" }, other)).toBe(false);
+    },
+  );
 });

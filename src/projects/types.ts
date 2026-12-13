@@ -20,3 +20,7 @@ export function projectId(identity: { npmPackage?: string; github?: GitHubRepo }
   }
   throw new Error("A project needs an npm package or a GitHub repository");
 }
+
+export function isSameRepo(a: GitHubRepo, b: GitHubRepo): boolean {
+  return a.owner.toLowerCase() === b.owner.toLowerCase() && a.repo.toLowerCase() === b.repo.toLowerCase();
+}

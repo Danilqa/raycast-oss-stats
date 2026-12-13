@@ -1,7 +1,7 @@
 import { fetchLatestManifest, fetchRepoPackageJson, NotFoundError } from "../stats/requests";
 import { ProjectInput } from "./project-input";
 import { parseGitHubRepository } from "./repository-url";
-import { GitHubRepo, Project, projectId } from "./types";
+import { GitHubRepo, isSameRepo, Project, projectId } from "./types";
 
 /** Turns what the user typed into a project, without calling api.github.com, so adding spends none of its limit. */
 export async function resolveProject(input: ProjectInput, signal?: AbortSignal): Promise<Project> {
@@ -55,8 +55,4 @@ function toProject(identity: { npmPackage?: string; github?: GitHubRepo }): Proj
     project.github = identity.github;
   }
   return project;
-}
-
-function isSameRepo(a: GitHubRepo, b: GitHubRepo): boolean {
-  return a.owner.toLowerCase() === b.owner.toLowerCase() && a.repo.toLowerCase() === b.repo.toLowerCase();
 }

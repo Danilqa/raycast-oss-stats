@@ -1,5 +1,5 @@
 import { LocalStorage } from "@raycast/api";
-import { GitHubRepo, MAX_PROJECTS, Project } from "./types";
+import { isSameRepo, MAX_PROJECTS, Project } from "./types";
 
 const PROJECTS_KEY = "projects:v1";
 
@@ -69,8 +69,4 @@ function isSameProject(a: Project, b: Project): boolean {
     (a.npmPackage !== undefined && a.npmPackage.toLowerCase() === b.npmPackage?.toLowerCase()) ||
     (a.github !== undefined && b.github !== undefined && isSameRepo(a.github, b.github))
   );
-}
-
-function isSameRepo(a: GitHubRepo, b: GitHubRepo): boolean {
-  return a.owner.toLowerCase() === b.owner.toLowerCase() && a.repo.toLowerCase() === b.repo.toLowerCase();
 }
