@@ -1,0 +1,75 @@
+import { Project } from "../projects/types";
+import { totalDownloads } from "./downloads";
+import { formatCount, formatExactCount, formatTimestamp } from "./format";
+import { FetchFailure, ProjectStats, StatsStore } from "./types";
+
+export type Metric = { text: string; tooltip: string };
+export type ProjectRow = {
+  project: Project;
+  /** Package name without its scope, else the project name. */
+  title: string;
+  stars?: Metric;
+  downloads?: Metric;
+  /** Set when the latest attempt for a shown metric failed: what failed, why, and when the shown numbers are from. */
+  staleNote?: string;
+  repoUrl?: string;
+  npmUrl?: string;
+};
+
+const NOT_LOADED: Metric = { text: "—", tooltip: "Not loaded yet" };
+
+export function toProjectRows(projects: Project[], store: StatsStore): ProjectRow[] {
+  return projects.map((project) => toProjectRow(project, store.projects[project.id] ?? {}));
+}
+
+/** The loaded metrics in the row format, such as `★ 207 · ↓ 90.1K`; empty when none loaded. */
+export function toStatsSummary(stats: ProjectStats): string {
+  const parts: string[] = [];
+  if (stats.stars) {
+    parts.push(`★ ${formatCount(stats.stars.count)}`);
+  }
+  if (stats.downloads) {
+    parts.push(`↓ ${formatCount(totalDownloads(stats.downloads))}`);
+  }
+  return parts.join(" · ");
+}
+
+function toProjectRow(project: Project, stats: ProjectStats): ProjectRow {
+  const row: ProjectRow = { project, title: project.npmPackage?.replace(/^@[^/]+\//, "") ?? project.name };
+  const staleNotes: string[] = [];
+  if (project.github) {
+    const { owner, repo } = project.github;
+    row.repoUrl = `https://github.com/${owner}/${repo}`;
+    row.stars = stats.stars ? starsMetric(stats.stars.count, stats.stars.source) : NOT_LOADED;
+    if (stats.starsFailure) {
+      staleNotes.push(staleNote("stars", stats.starsFailure, stats.stars?.fetchedAt));
+    }
+  }
+  if (project.npmPackage) {
+    row.npmUrl = `https://www.npmjs.com/package/${project.npmPackage}`;
+    row.downloads = stats.downloads ? downloadsMetric(totalDownloads(stats.downloads)) : NOT_LOADED;
+    if (stats.downloadsFailure) {
+      staleNotes.push(staleNote("downloads", stats.downloadsFailure, stats.downloads?.fetchedAt));
+    }
+  }
+  if (staleNotes.length > 0) {
+    row.staleNote = staleNotes.join(" ");
+  }
+  return row;
+}
+
+function starsMetric(count: number, source: "github" | "ungh"): Metric {
+  const via = source === "ungh" ? " (via ungh.cc)" : "";
+  return { text: formatCount(count), tooltip: `${formatExactCount(count, "star")} on GitHub${via}` };
+}
+
+function downloadsMetric(total: number): Metric {
+  return { text: formatCount(total), tooltip: `${formatExactCount(total, "download")} on npm, all time` };
+}
+
+function staleNote(metric: "stars" | "downloads", failure: FetchFailure, shownFrom: number | undefined): string {
+  if (shownFrom === undefined) {
+    return `Couldn't load ${metric} (${failure.message}).`;
+  }
+  return `Couldn't refresh ${metric} (${failure.message}). Showing ${metric} from ${formatTimestamp(shownFrom)}.`;
+}

@@ -1,0 +1,163 @@
+import { describe, expect, it } from "vitest";
+import { Project } from "../projects/types";
+import { formatTimestamp } from "./format";
+import { toProjectRows, toStatsSummary } from "./project-rows";
+import { DownloadsSnapshot, ProjectStats, StarsSnapshot, StatsStore } from "./types";
+
+const NOW = Date.UTC(2026, 11, 13, 12, 0);
+const EARLIER = NOW - 12 * 60 * 60 * 1000;
+
+const BOTH: Project = {
+  id: "npm:node-file-router",
+  name: "node-file-router",
+  npmPackage: "node-file-router",
+  github: { owner: "Danilqa", repo: "node-file-router" },
+  addedAt: 1,
+};
+const NPM_ONLY: Project = { id: "npm:left-pad", name: "left-pad", npmPackage: "left-pad", addedAt: 1 };
+const GITHUB_ONLY: Project = {
+  id: "github:danilqa/dotfiles",
+  name: "dotfiles",
+  github: { owner: "Danilqa", repo: "dotfiles" },
+  addedAt: 1,
+};
+const SCOPED: Project = { id: "npm:@raycast/api", name: "@raycast/api", npmPackage: "@raycast/api", addedAt: 1 };
+
+function stars(count: number, source: StarsSnapshot["source"] = "github"): StarsSnapshot {
+  return { count, fetchedAt: EARLIER, source };
+}
+
+function downloads(...perYear: number[]): DownloadsSnapshot {
+  const years = Object.fromEntries(perYear.map((count, i) => [String(2024 + i), { downloads: count, final: false }]));
+  return { years, fetchedAt: EARLIER };
+}
+
+function store(projects: Record<string, ProjectStats>): StatsStore {
+  return { projects, blockedUntil: {} };
+}
+
+describe("toProjectRows", () => {
+  it("shows stars and all-time downloads for a project with both", () => {
+    const [row] = toProjectRows([BOTH], store({ [BOTH.id]: { stars: stars(207), downloads: downloads(88, 90000) } }));
+
+    expect(row).toEqual({
+      project: BOTH,
+      title: "node-file-router",
+      stars: { text: "207", tooltip: "207 stars on GitHub" },
+      downloads: { text: "90.1K", tooltip: "90,088 downloads on npm, all time" },
+      repoUrl: "https://github.com/Danilqa/node-file-router",
+      npmUrl: "https://www.npmjs.com/package/node-file-router",
+    });
+  });
+
+  it("leaves out stars and the repository link for a project without a repository", () => {
+    const [row] = toProjectRows([NPM_ONLY], store({ [NPM_ONLY.id]: { downloads: downloads(1) } }));
+
+    expect(row.stars).toBeUndefined();
+    expect(row.repoUrl).toBeUndefined();
+    expect(row.downloads).toEqual({ text: "1", tooltip: "1 download on npm, all time" });
+  });
+
+  it("leaves out downloads and the npm link for a project without a package", () => {
+    const [row] = toProjectRows([GITHUB_ONLY], store({ [GITHUB_ONLY.id]: { stars: stars(1) } }));
+
+    expect(row.title).toBe("dotfiles");
+    expect(row.downloads).toBeUndefined();
+    expect(row.npmUrl).toBeUndefined();
+    expect(row.stars).toEqual({ text: "1", tooltip: "1 star on GitHub" });
+  });
+
+  it("shows a dash for metrics never fetched", () => {
+    const [row] = toProjectRows([BOTH], store({}));
+
+    expect(row.stars).toEqual({ text: "—", tooltip: "Not loaded yet" });
+    expect(row.downloads).toEqual({ text: "—", tooltip: "Not loaded yet" });
+    expect(row.staleNote).toBeUndefined();
+  });
+
+  it("names ungh.cc as the source of stars read from it", () => {
+    const [row] = toProjectRows([GITHUB_ONLY], store({ [GITHUB_ONLY.id]: { stars: stars(1204331, "ungh") } }));
+
+    expect(row.stars).toEqual({ text: "1.2M", tooltip: "1,204,331 stars on GitHub (via ungh.cc)" });
+  });
+
+  it("titles a scoped package without its scope and links its npm page", () => {
+    const [row] = toProjectRows([SCOPED], store({}));
+
+    expect(row.title).toBe("api");
+    expect(row.npmUrl).toBe("https://www.npmjs.com/package/@raycast/api");
+  });
+
+  it("says what failed, why and when the shown numbers are from", () => {
+    const [row] = toProjectRows(
+      [BOTH],
+      store({
+        [BOTH.id]: {
+          stars: stars(207),
+          starsFailure: { message: "GitHub rate limit reached", at: NOW },
+          downloads: downloads(5),
+        },
+      }),
+    );
+
+    expect(row.stars?.text).toBe("207");
+    expect(row.staleNote).toBe(
+      `Couldn't refresh stars (GitHub rate limit reached). Showing stars from ${formatTimestamp(EARLIER)}.`,
+    );
+  });
+
+  it("says a metric never loaded when its only attempt failed", () => {
+    const [row] = toProjectRows(
+      [NPM_ONLY],
+      store({ [NPM_ONLY.id]: { downloadsFailure: { message: "npm did not respond", at: NOW } } }),
+    );
+
+    expect(row.downloads).toEqual({ text: "—", tooltip: "Not loaded yet" });
+    expect(row.staleNote).toBe("Couldn't load downloads (npm did not respond).");
+  });
+
+  it("describes both failures when both metrics failed", () => {
+    const [row] = toProjectRows(
+      [BOTH],
+      store({
+        [BOTH.id]: {
+          starsFailure: { message: "GitHub answered 500", at: NOW },
+          downloads: downloads(5),
+          downloadsFailure: { message: "npm answered 503", at: NOW },
+        },
+      }),
+    );
+
+    expect(row.staleNote).toBe(
+      "Couldn't load stars (GitHub answered 500). " +
+        `Couldn't refresh downloads (npm answered 503). Showing downloads from ${formatTimestamp(EARLIER)}.`,
+    );
+  });
+
+  it("ignores a failure of a metric the project no longer has", () => {
+    const [row] = toProjectRows(
+      [NPM_ONLY],
+      store({ [NPM_ONLY.id]: { starsFailure: { message: "No GitHub repository o/r", at: NOW, notFound: true } } }),
+    );
+
+    expect(row.staleNote).toBeUndefined();
+  });
+
+  it("keeps the order of the project list", () => {
+    const rows = toProjectRows([GITHUB_ONLY, BOTH, NPM_ONLY], store({}));
+
+    expect(rows.map((row) => row.project.id)).toEqual([GITHUB_ONLY.id, BOTH.id, NPM_ONLY.id]);
+  });
+});
+
+describe("toStatsSummary", () => {
+  it("joins stars and downloads in the row format", () => {
+    expect(toStatsSummary({ stars: stars(207), downloads: downloads(88, 90000) })).toBe("★ 207 · ↓ 90.1K");
+  });
+
+  it("shows only the metrics that loaded", () => {
+    expect(toStatsSummary({ stars: stars(207) })).toBe("★ 207");
+    expect(toStatsSummary({ downloads: downloads(5), starsFailure: { message: "x", at: NOW } })).toBe("↓ 5");
+    expect(toStatsSummary({})).toBe("");
+  });
+});
