@@ -1,4 +1,4 @@
-import { REQUEST_BUDGET_MS } from "../stats/refresh-policy";
+import { ADD_PROJECT_BUDGET_MS } from "../stats/refresh-policy";
 import { RefreshContext, refreshProjectStats } from "../stats/refresh-stats";
 import { loadStatsStore, saveProjectStats } from "../stats/storage";
 import { BlockedUntil, ProjectStats } from "../stats/types";
@@ -28,7 +28,7 @@ export async function addTrackedProject(
     mode: "manual",
     token,
     blockedUntil: { ...blockedUntil },
-    deadline: now + REQUEST_BUDGET_MS,
+    deadline: now + ADD_PROJECT_BUDGET_MS,
   };
   const stats = await refreshProjectStats(candidate, undefined, context, signal);
   if (signal.aborted) {

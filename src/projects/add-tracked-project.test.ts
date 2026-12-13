@@ -195,6 +195,49 @@ describe("addTrackedProject", () => {
     expect(storedProjects()).toHaveLength(1);
   });
 
+  it("gives the first load up to a minute instead of the 20 second refresh budget", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(NOW);
+    // 12 yearly requests of 4.5 s each: 54 s in all.
+    requests.downloads.mockImplementation(
+      (_, __, ___, signal) =>
+        new Promise((resolve, reject) => {
+          const timer = setTimeout(() => resolve(10), 4_500);
+          signal?.addEventListener("abort", () => {
+            clearTimeout(timer);
+            reject(signal.reason);
+          });
+        }),
+    );
+
+    const adding = add(NPM_INPUT);
+    await vi.advanceTimersByTimeAsync(YEARS * 4_500);
+    const added = await adding;
+
+    expect(requests.downloads).toHaveBeenCalledTimes(YEARS);
+    expect(added?.stats.downloadsFailure).toBeUndefined();
+    expect(added?.stats.downloads).toBeDefined();
+  });
+
+  it("stops the first load after a minute", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(NOW);
+    requests.downloads.mockImplementation(
+      (_, __, ___, signal) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener("abort", () => reject(signal.reason));
+        }),
+    );
+
+    const adding = add(NPM_INPUT);
+    await vi.advanceTimersByTimeAsync(60_000 - 1);
+    expect(requests.downloads.mock.calls[0][3]?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    const added = await adding;
+
+    expect(added?.stats.downloadsFailure).toEqual({ message: "Took too long", at: NOW });
+  });
+
   it("adds nothing once cancelled", async () => {
     const controller = new AbortController();
     requests.manifest.mockImplementationOnce(async () => {

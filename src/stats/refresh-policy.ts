@@ -6,6 +6,8 @@ export const MANUAL_REFRESH_MIN_INTERVAL_MS = 10 * 60 * 1000;
  * a widget run is killed at 30 s.
  */
 export const REQUEST_BUDGET_MS = 20_000;
+/** Add Project's budget: a command has no 30 s limit, and a cut-off first load of a package keeps none of its years. */
+export const ADD_PROJECT_BUDGET_MS = 60_000;
 
 export type RefreshMode = "auto" | "manual";
 

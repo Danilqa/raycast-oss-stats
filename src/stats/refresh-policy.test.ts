@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ADD_PROJECT_BUDGET_MS,
   isDue,
   MANUAL_REFRESH_MIN_INTERVAL_MS,
   REFRESH_INTERVAL_MS,
@@ -17,6 +18,7 @@ describe("constants", () => {
     expect(RETRY_AFTER_FAILURE_MS).toBe(HOUR);
     expect(MANUAL_REFRESH_MIN_INTERVAL_MS).toBe(10 * MINUTE);
     expect(REQUEST_BUDGET_MS).toBe(20_000);
+    expect(ADD_PROJECT_BUDGET_MS).toBe(60_000);
   });
 });
 
