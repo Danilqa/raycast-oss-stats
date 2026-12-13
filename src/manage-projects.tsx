@@ -1,5 +1,5 @@
-import { Detail } from "@raycast/api";
+import { ProjectList } from "./projects/project-list";
 
 export default function ManageProjects() {
-  return <Detail markdown="Coming soon" />;
+  return <ProjectList />;
 }

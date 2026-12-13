@@ -1,5 +1,5 @@
-import { Detail } from "@raycast/api";
+import { AddProjectForm } from "./projects/add-project-form";
 
 export default function AddProject() {
-  return <Detail markdown="Coming soon" />;
+  return <AddProjectForm />;
 }
