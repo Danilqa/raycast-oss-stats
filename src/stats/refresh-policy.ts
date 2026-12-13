@@ -9,8 +9,13 @@ export const REQUEST_BUDGET_MS = 20_000;
 
 export type RefreshMode = "auto" | "manual";
 
-export function isDue(metric: { fetchedAt?: number; failedAt?: number }, now: number, mode: RefreshMode): boolean {
-  const { fetchedAt, failedAt } = metric;
+/** `notFound` says the failure at `failedAt` was a missing package or repository, which is unlikely to come back soon. */
+export function isDue(
+  metric: { fetchedAt?: number; failedAt?: number; notFound?: boolean },
+  now: number,
+  mode: RefreshMode,
+): boolean {
+  const { fetchedAt, failedAt, notFound } = metric;
   if (fetchedAt === undefined && failedAt === undefined) {
     return true;
   }
@@ -19,7 +24,7 @@ export function isDue(metric: { fetchedAt?: number; failedAt?: number }, now: nu
     return now - lastAttempt >= MANUAL_REFRESH_MIN_INTERVAL_MS;
   }
   if (failedAt !== undefined && (fetchedAt === undefined || failedAt > fetchedAt)) {
-    return now - failedAt >= RETRY_AFTER_FAILURE_MS;
+    return now - failedAt >= (notFound ? REFRESH_INTERVAL_MS : RETRY_AFTER_FAILURE_MS);
   }
   return fetchedAt !== undefined && now - fetchedAt >= REFRESH_INTERVAL_MS;
 }

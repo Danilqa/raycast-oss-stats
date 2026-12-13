@@ -41,10 +41,34 @@ describe("isDue in auto mode", () => {
   ])("%s → %s", (_, metric, expected) => {
     expect(isDue(metric, NOW, "auto")).toBe(expected);
   });
+
+  it.each<[string, { fetchedAt?: number; failedAt?: number; notFound?: boolean }, boolean]>([
+    ["only not found, exactly 12 hours ago", { failedAt: NOW - 12 * HOUR, notFound: true }, true],
+    ["only not found, just under 12 hours ago", { failedAt: NOW - 12 * HOUR + 1, notFound: true }, false],
+    ["only not found, 1 hour ago", { failedAt: NOW - HOUR, notFound: true }, false],
+    [
+      "success then not found exactly 12 hours ago",
+      { fetchedAt: NOW - 20 * HOUR, failedAt: NOW - 12 * HOUR, notFound: true },
+      true,
+    ],
+    [
+      "success then not found just under 12 hours ago",
+      { fetchedAt: NOW - 20 * HOUR, failedAt: NOW - 12 * HOUR + 1, notFound: true },
+      false,
+    ],
+    [
+      "not found then success just under 12 hours ago",
+      { failedAt: NOW - 20 * HOUR, fetchedAt: NOW - 12 * HOUR + 1, notFound: true },
+      false,
+    ],
+    ["other failure 1 hour ago", { failedAt: NOW - HOUR, notFound: false }, true],
+  ])("%s → %s", (_, metric, expected) => {
+    expect(isDue(metric, NOW, "auto")).toBe(expected);
+  });
 });
 
 describe("isDue in manual mode", () => {
-  it.each<[string, { fetchedAt?: number; failedAt?: number }, boolean]>([
+  it.each<[string, { fetchedAt?: number; failedAt?: number; notFound?: boolean }, boolean]>([
     ["never fetched and never failed", {}, true],
     ["fetched exactly 10 minutes ago", { fetchedAt: NOW - 10 * MINUTE }, true],
     ["fetched just under 10 minutes ago", { fetchedAt: NOW - 10 * MINUTE + 1 }, false],
@@ -70,6 +94,8 @@ describe("isDue in manual mode", () => {
       { failedAt: NOW - HOUR, fetchedAt: NOW - 10 * MINUTE },
       true,
     ],
+    ["not found exactly 10 minutes ago", { failedAt: NOW - 10 * MINUTE, notFound: true }, true],
+    ["not found just under 10 minutes ago", { failedAt: NOW - 10 * MINUTE + 1, notFound: true }, false],
   ])("%s → %s", (_, metric, expected) => {
     expect(isDue(metric, NOW, "manual")).toBe(expected);
   });

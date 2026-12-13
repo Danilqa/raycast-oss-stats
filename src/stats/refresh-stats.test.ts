@@ -179,6 +179,33 @@ describe("refreshStats", () => {
     expect(saved().projects[A.id]).toStrictEqual({ stars: starsAt(NOW, 100), downloads: downloadsAt(NOW, 500) });
   });
 
+  it("waits the full refresh interval before asking again for a package or repository that was not found", async () => {
+    const notFound = (at: number) => ({ message: "not found", at, notFound: true as const });
+    stored({
+      projects: {
+        [A.id]: { starsFailure: notFound(NOW - 2 * HOUR), downloadsFailure: notFound(NOW - 2 * HOUR) },
+        [B.id]: { starsFailure: notFound(STALE), downloadsFailure: notFound(STALE) },
+      },
+    });
+
+    await refreshStats([A, B], { mode: "auto" });
+
+    expect(stars.mock.calls.map(([repo]) => repo)).toEqual([B.github]);
+    expect(downloads.mock.calls.map(([pkg]) => pkg)).toEqual(["b"]);
+  });
+
+  it("asks again for a package that was not found on a manual refresh 10 minutes later", async () => {
+    stored({
+      projects: {
+        [A.id]: { ...fresh(), downloadsFailure: { message: "x", at: NOW - 10 * 60 * 1000, notFound: true } },
+      },
+    });
+
+    await refreshStats([A], { mode: "manual" });
+
+    expect(downloads).toHaveBeenCalledTimes(1);
+  });
+
   it("stops npm calls after an npm rate limit while stars continue", async () => {
     const retryAt = NOW + 2 * HOUR;
     downloads.mockRejectedValueOnce(new RateLimitedError("npm rate limit reached", retryAt));

@@ -24,7 +24,7 @@ The **GitHub Token** preference is optional. Without it, GitHub allows 60 reques
 ## Data and limits
 
 - Downloads come from the [npm downloads API](https://github.com/npm/registry/blob/main/docs/download-counts.md). Stars come from the [GitHub REST API](https://docs.github.com/en/rest/repos/repos#get-a-repository). When GitHub's limit for requests without a token is used up and no token is set, stars come from [ungh.cc](https://ungh.cc), a public cached proxy for GitHub, until the limit resets.
-- Stats refresh automatically at most twice a day. Opening Manage Projects, the widget's background runs, and a visible card all follow the same rule, so how often they run doesn't change how often OSS Stats uses the network. After a failed request, automatic refreshes wait an hour before trying that number again.
+- Stats refresh automatically at most twice a day. Opening Manage Projects, the widget's background runs, and a visible card all follow the same rule, so how often they run doesn't change how often OSS Stats uses the network. After a failed request, automatic refreshes wait an hour before trying that number again, or 12 hours when the package or repository was not found.
 - **Refresh Stats** fetches a number again only if it was last fetched or tried at least 10 minutes ago.
 - A refresh that takes longer than 20 seconds stops, and the numbers it didn't finish are retried later.
 - When npm or GitHub answers that it is rate limited, OSS Stats sends it nothing until the limit resets, not even from Refresh Stats.

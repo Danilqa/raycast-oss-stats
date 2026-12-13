@@ -132,7 +132,7 @@ const refreshProjectStars: MetricRefresher = async (project, previous, context, 
     !project.github ||
     githubBlocked ||
     !canStart(context, signals) ||
-    !isDue({ fetchedAt: previous?.stars?.fetchedAt, failedAt: previous?.starsFailure?.at }, context.now, context.mode)
+    !isDue(metricTimes(previous?.stars, previous?.starsFailure), context.now, context.mode)
   ) {
     return undefined;
   }
@@ -155,11 +155,7 @@ const refreshProjectDownloads: MetricRefresher = async (project, previous, conte
     !project.npmPackage ||
     isBlocked(context.blockedUntil.npm, context.now) ||
     !canStart(context, signals) ||
-    !isDue(
-      { fetchedAt: previous?.downloads?.fetchedAt, failedAt: previous?.downloadsFailure?.at },
-      context.now,
-      context.mode,
-    )
+    !isDue(metricTimes(previous?.downloads, previous?.downloadsFailure), context.now, context.mode)
   ) {
     return undefined;
   }
@@ -200,6 +196,10 @@ async function withDeadline<T>(
   } finally {
     clearTimeout(timer);
   }
+}
+
+function metricTimes(snapshot: { fetchedAt: number } | undefined, failure: FetchFailure | undefined) {
+  return { fetchedAt: snapshot?.fetchedAt, failedAt: failure?.at, notFound: failure?.notFound };
 }
 
 function canStart(context: RefreshContext, signals: RunSignals): boolean {
