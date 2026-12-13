@@ -1,5 +1,5 @@
 import { Action } from "@raycast/api";
-import type { ProjectRow } from "../project-rows";
+import type { ProjectRow } from "../../project-rows";
 
 /** The open and copy actions of a project, in the order Manage Projects and the widget show them. */
 export function ProjectLinkActions({ row }: { row: ProjectRow }) {

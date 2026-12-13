@@ -5,17 +5,10 @@ import type { ProjectStats, StatsStore } from "./types";
 
 const items = vi.hoisted(() => new Map<string, string>());
 
-vi.mock("@raycast/api", () => ({
-  LocalStorage: {
-    getItem: async (key: string) => items.get(key),
-    setItem: async (key: string, value: string) => {
-      items.set(key, value);
-    },
-    removeItem: async (key: string) => {
-      items.delete(key);
-    },
-  },
-}));
+vi.mock("@raycast/api", async () => {
+  const { makeLocalStorage } = await import("../utils/mocks");
+  return { LocalStorage: makeLocalStorage(items) };
+});
 
 const KEY = "stats:v1";
 const EMPTY: StatsStore = { projects: {}, blockedUntil: {} };

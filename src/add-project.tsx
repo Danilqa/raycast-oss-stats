@@ -1,5 +1,5 @@
-import { AddProjectForm } from "./projects/add-project-form";
+import { AddProjectPage } from "./pages/add-project";
 
 export default function AddProject() {
-  return <AddProjectForm />;
+  return <AddProjectPage />;
 }

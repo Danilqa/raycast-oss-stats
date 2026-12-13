@@ -67,3 +67,7 @@ function withoutFragment(text: string): string {
   const hashIndex = text.indexOf("#");
   return hashIndex === -1 ? text : text.slice(0, hashIndex);
 }
+
+export function isSameRepo(a: GitHubRepo, b: GitHubRepo): boolean {
+  return a.owner.toLowerCase() === b.owner.toLowerCase() && a.repo.toLowerCase() === b.repo.toLowerCase();
+}

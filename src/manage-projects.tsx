@@ -1,5 +1,5 @@
-import { ProjectList } from "./projects/project-list";
+import { ManageProjectsPage } from "./pages/manage-projects";
 
 export default function ManageProjects() {
-  return <ProjectList />;
+  return <ManageProjectsPage />;
 }

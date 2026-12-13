@@ -1,10 +1,11 @@
 import { Action, ActionPanel, Form, showToast, Toast } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
-import { readGitHubToken } from "../../stats/github-token";
-import { toStatsSummary } from "../../stats/project-rows";
-import { addTrackedProject } from "../add-tracked-project";
-import { parseProjectInput } from "../project-input";
-import type { Project } from "../types";
+import { readGitHubToken } from "../preferences";
+import { parseProjectInput } from "../projects/project-input";
+import type { Project } from "../projects/types";
+import { addTrackedProject } from "../stats/add-tracked-project";
+import { toStatsSummary } from "../stats/project-rows";
+import { getErrorMessage } from "../utils/error";
 
 const INVALID_INPUT = "Enter an npm package name, a GitHub URL or owner/repo";
 const ACCEPTED_FORMS = [
@@ -14,7 +15,7 @@ const ACCEPTED_FORMS = [
   "• A GitHub owner/repo: Danilqa/node-file-router",
 ].join("\n");
 
-export function AddProjectForm({ onAdded }: { onAdded?: (project: Project) => void }) {
+export function AddProjectPage({ onAdded }: { onAdded?: (project: Project) => void }) {
   const [text, setText] = useState("");
   const [inputError, setInputError] = useState<string>();
   const [isAdding, setIsAdding] = useState(false);
@@ -65,7 +66,7 @@ export function AddProjectForm({ onAdded }: { onAdded?: (project: Project) => vo
       }
       toast.style = Toast.Style.Failure;
       toast.title = "Could not add project";
-      toast.message = error instanceof Error ? error.message : String(error);
+      toast.message = getErrorMessage(error);
     } finally {
       adding.current = false;
       setIsAdding(false);

@@ -1,27 +1,21 @@
 import { LocalStorage } from "@raycast/api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { makeNpmProject } from "../projects/mocks";
 import type { Project } from "../projects/types";
+import { NotFoundError, RateLimitedError, RequestError } from "../utils/api";
 import { refreshDownloads } from "./downloads";
 import type * as DownloadsModule from "./downloads";
 import { REFRESH_INTERVAL_MS, REQUEST_BUDGET_MS } from "./refresh-policy";
 import { refreshProjectStats, refreshStats } from "./refresh-stats";
-import { NotFoundError, RateLimitedError, RequestError } from "./requests";
 import { refreshStars } from "./stars";
 import type { DownloadsSnapshot, ProjectStats, StarsSnapshot, StatsStore } from "./types";
 
 const items = vi.hoisted(() => new Map<string, string>());
 
-vi.mock("@raycast/api", () => ({
-  LocalStorage: {
-    getItem: vi.fn(async (key: string) => items.get(key)),
-    setItem: vi.fn(async (key: string, value: string) => {
-      items.set(key, value);
-    }),
-    removeItem: vi.fn(async (key: string) => {
-      items.delete(key);
-    }),
-  },
-}));
+vi.mock("@raycast/api", async () => {
+  const { makeLocalStorage } = await import("../utils/mocks");
+  return { LocalStorage: makeLocalStorage(items) };
+});
 
 vi.mock("./stars", () => ({ refreshStars: vi.fn() }));
 
@@ -41,8 +35,8 @@ const HOUR = 60 * 60 * 1000;
 const STALE = NOW - REFRESH_INTERVAL_MS;
 const FRESH = NOW - HOUR;
 
-function project(name: string, repo = name): Project {
-  return { id: `npm:${name}`, name, npmPackage: name, github: { owner: "o", repo }, addedAt: 1 };
+function project(name: string): Project {
+  return makeNpmProject(name, { owner: "o", repo: name });
 }
 
 function starsAt(fetchedAt: number, count = 1): StarsSnapshot {

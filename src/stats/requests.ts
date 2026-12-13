@@ -1,28 +1,15 @@
 import type { GitHubRepo } from "../projects/types";
-
-const TIMEOUT_MS = 8_000;
-const RATE_LIMIT_FALLBACK_MS = 60 * 60 * 1000;
-
-type Host = "npm" | "GitHub" | "ungh.cc";
-
-export class NotFoundError extends Error {
-  name = "NotFoundError";
-}
-
-export class RateLimitedError extends Error {
-  name = "RateLimitedError";
-  /** Epoch ms after which the host may be asked again. */
-  readonly retryAt: number;
-
-  constructor(message: string, retryAt: number) {
-    super(message);
-    this.retryAt = retryAt;
-  }
-}
-
-export class RequestError extends Error {
-  name = "RequestError";
-}
+import {
+  ensureOk,
+  get,
+  RATE_LIMIT_FALLBACK_MS,
+  RateLimitedError,
+  readJson,
+  RequestError,
+  retryAfter,
+  unreadable,
+} from "../utils/api";
+import { isRecord } from "../utils/json";
 
 export async function fetchDownloads(pkg: string, start: string, end: string, signal?: AbortSignal): Promise<number> {
   const response = await get(`https://api.npmjs.org/downloads/point/${start}:${end}/${pkg}`, "npm", signal);
@@ -36,19 +23,6 @@ export async function fetchDownloads(pkg: string, start: string, end: string, si
     throw new RequestError(`npm returned downloads from ${String(body.start)} instead of ${start}`);
   }
   return body.downloads;
-}
-
-export async function fetchLatestManifest(
-  pkg: string,
-  signal?: AbortSignal,
-): Promise<{ name: string; repository?: unknown }> {
-  const response = await get(`https://registry.npmjs.org/${pkg}/latest`, "npm", signal);
-  ensureOk(response, "npm", `No npm package named "${pkg}"`);
-  const body = await readJson(response, "npm", signal);
-  if (!isRecord(body) || typeof body.name !== "string") {
-    throw unreadable("npm");
-  }
-  return { name: body.name, repository: body.repository };
 }
 
 export async function fetchGitHubRepo(
@@ -106,82 +80,6 @@ export async function fetchUnghStars(repo: GitHubRepo, signal?: AbortSignal): Pr
   return body.repo.stars;
 }
 
-export async function fetchRepoPackageJson(
-  repo: GitHubRepo,
-  signal?: AbortSignal,
-): Promise<{ name?: string; private?: boolean } | undefined> {
-  const url = `https://raw.githubusercontent.com/${repo.owner}/${repo.repo}/HEAD/package.json`;
-  const response = await get(url, "GitHub", signal);
-  if (response.status === 404) {
-    return undefined;
-  }
-  ensureOk(response, "GitHub", `No package.json in ${repo.owner}/${repo.repo}`);
-  const text = await readText(response, "GitHub", signal);
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-  if (!isRecord(body)) {
-    return undefined;
-  }
-  const manifest: { name?: string; private?: boolean } = {};
-  if (typeof body.name === "string") {
-    manifest.name = body.name;
-  }
-  if (typeof body.private === "boolean") {
-    manifest.private = body.private;
-  }
-  return manifest;
-}
-
-async function get(
-  url: string,
-  host: Host,
-  signal: AbortSignal | undefined,
-  headers?: Record<string, string>,
-): Promise<Response> {
-  const timeout = AbortSignal.timeout(TIMEOUT_MS);
-  try {
-    return await fetch(url, { headers, signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
-  } catch {
-    throw noResponse(host, signal);
-  }
-}
-
-async function readText(response: Response, host: Host, signal: AbortSignal | undefined): Promise<string> {
-  try {
-    return await response.text();
-  } catch {
-    throw noResponse(host, signal);
-  }
-}
-
-async function readJson(response: Response, host: Host, signal: AbortSignal | undefined): Promise<unknown> {
-  const text = await readText(response, host, signal);
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw unreadable(host);
-  }
-}
-
-function ensureOk(response: Response, host: Host, notFoundMessage: string): void {
-  if (response.status === 404) {
-    throw new NotFoundError(notFoundMessage);
-  }
-  if (response.status === 429) {
-    throw new RateLimitedError(
-      `${host} rate limit reached`,
-      retryAfter(response) ?? Date.now() + RATE_LIMIT_FALLBACK_MS,
-    );
-  }
-  if (!response.ok) {
-    throw new RequestError(`${host} answered ${response.status}`);
-  }
-}
-
 function gitHubRetryAt(response: Response): number | undefined {
   const after = retryAfter(response);
   if (after !== undefined) {
@@ -192,31 +90,4 @@ function gitHubRetryAt(response: Response): number | undefined {
   }
   const reset = Number(response.headers.get("x-ratelimit-reset") ?? Number.NaN);
   return Number.isFinite(reset) ? reset * 1000 : Date.now() + RATE_LIMIT_FALLBACK_MS;
-}
-
-/** `Retry-After` is either a number of seconds or an HTTP date. */
-function retryAfter(response: Response): number | undefined {
-  const value = response.headers.get("retry-after");
-  if (value === null || value.trim() === "") {
-    return undefined;
-  }
-  const seconds = Number(value);
-  if (Number.isFinite(seconds)) {
-    return Date.now() + seconds * 1000;
-  }
-  const date = Date.parse(value);
-  return Number.isNaN(date) ? undefined : date;
-}
-
-function noResponse(host: Host, signal: AbortSignal | undefined): unknown {
-  // A cancellation by the caller is not a failed request; let it surface as the caller's own abort.
-  return signal?.aborted ? signal.reason : new RequestError(`${host} did not respond`);
-}
-
-function unreadable(host: Host): RequestError {
-  return new RequestError(`${host} sent an unreadable response`);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

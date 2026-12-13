@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseGitHubRepository } from "../projects/repository-url";
+import { fetchLatestManifest, fetchRepoPackageJson } from "../projects/requests";
 import { refreshDownloads, totalDownloads } from "./downloads";
-import { fetchLatestManifest, fetchRepoPackageJson } from "./requests";
 import { refreshStars } from "./stars";
 
 const PACKAGE = "node-file-router";

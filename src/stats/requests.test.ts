@@ -1,20 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  fetchDownloads,
-  fetchGitHubRepo,
-  fetchLatestManifest,
-  fetchRepoPackageJson,
-  fetchUnghStars,
-  NotFoundError,
-  RateLimitedError,
-  RequestError,
-} from "./requests";
+import { NotFoundError, RateLimitedError, RequestError } from "../utils/api";
+import { makeFetchMock } from "../utils/mocks";
+import { fetchDownloads, fetchGitHubRepo, fetchUnghStars } from "./requests";
 
 const NOW = Date.UTC(2026, 11, 13, 12, 0, 0);
 const HOUR = 60 * 60 * 1000;
 const REPO = { owner: "Danilqa", repo: "node-file-router" };
 
-const fetchMock = vi.fn<typeof fetch>();
+const { fetchMock, respond, requestedUrl, requestedInit } = makeFetchMock();
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -28,19 +21,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
-
-function respond(status: number, body?: unknown, headers?: Record<string, string>) {
-  const text = body === undefined ? null : typeof body === "string" ? body : JSON.stringify(body);
-  fetchMock.mockResolvedValueOnce(new Response(text, { status, headers }));
-}
-
-function requestedUrl(): string {
-  return String(fetchMock.mock.calls[0][0]);
-}
-
-function requestedInit(): RequestInit {
-  return fetchMock.mock.calls[0][1] ?? {};
-}
 
 describe("fetchDownloads", () => {
   it("requests one point range and returns its downloads", async () => {
@@ -114,63 +94,6 @@ describe("fetchDownloads", () => {
     respond(200, "<html>");
 
     await expect(fetchDownloads("node-file-router", "2023-01-01", "2023-12-31")).rejects.toThrow(RequestError);
-  });
-});
-
-describe("timeout and cancellation", () => {
-  it("gives every request an 8 second timeout", async () => {
-    const timeout = vi.spyOn(AbortSignal, "timeout");
-    respond(200, { downloads: 1, start: "2023-01-01", end: "2023-12-31", package: "x" });
-
-    await fetchDownloads("x", "2023-01-01", "2023-12-31");
-    expect(timeout).toHaveBeenCalledWith(8000);
-    expect(requestedInit().signal).toBeInstanceOf(AbortSignal);
-  });
-
-  it("aborts the request when the caller's signal aborts", async () => {
-    const controller = new AbortController();
-    respond(200, { downloads: 1, start: "2023-01-01", end: "2023-12-31", package: "x" });
-
-    await fetchDownloads("x", "2023-01-01", "2023-12-31", controller.signal);
-    controller.abort();
-    expect(requestedInit().signal?.aborted).toBe(true);
-  });
-
-  it("rethrows the caller's abort instead of reporting a failed request", async () => {
-    const controller = new AbortController();
-    controller.abort(new Error("cancelled"));
-    fetchMock.mockRejectedValueOnce(new DOMException("aborted", "AbortError"));
-
-    await expect(fetchDownloads("x", "2023-01-01", "2023-12-31", controller.signal)).rejects.toThrow("cancelled");
-  });
-});
-
-describe("fetchLatestManifest", () => {
-  it("returns the latest version's name and repository", async () => {
-    const repository = { type: "git", url: "git+https://github.com/Danilqa/node-file-router.git" };
-    respond(200, { name: "node-file-router", version: "1.0.0", repository });
-
-    await expect(fetchLatestManifest("node-file-router")).resolves.toEqual({ name: "node-file-router", repository });
-    expect(requestedUrl()).toBe("https://registry.npmjs.org/node-file-router/latest");
-  });
-
-  it("puts a scoped package in the path as it is", async () => {
-    respond(200, { name: "@raycast/api" });
-
-    await expect(fetchLatestManifest("@raycast/api")).resolves.toEqual({ name: "@raycast/api" });
-    expect(requestedUrl()).toBe("https://registry.npmjs.org/@raycast/api/latest");
-  });
-
-  it("maps an unknown package to NotFoundError", async () => {
-    respond(404, "Not Found");
-
-    await expect(fetchLatestManifest("nope")).rejects.toThrow(NotFoundError);
-  });
-
-  it("maps a document without a name to RequestError", async () => {
-    respond(200, { version: "1.0.0" });
-
-    await expect(fetchLatestManifest("odd")).rejects.toThrow(RequestError);
   });
 });
 
@@ -319,46 +242,5 @@ describe("fetchUnghStars", () => {
     const error = await fetchUnghStars(REPO).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RateLimitedError);
     expect((error as RateLimitedError).retryAt).toBe(NOW + HOUR);
-  });
-});
-
-describe("fetchRepoPackageJson", () => {
-  it("returns the name and private flag of the default branch's package.json", async () => {
-    respond(200, { name: "node-file-router", private: false, version: "1.0.0" });
-
-    await expect(fetchRepoPackageJson(REPO)).resolves.toEqual({ name: "node-file-router", private: false });
-    expect(requestedUrl()).toBe("https://raw.githubusercontent.com/Danilqa/node-file-router/HEAD/package.json");
-  });
-
-  it("drops fields of the wrong type", async () => {
-    respond(200, { name: 42, private: "yes" });
-
-    await expect(fetchRepoPackageJson(REPO)).resolves.toEqual({});
-  });
-
-  it("returns undefined when there is no package.json", async () => {
-    respond(404, "404: Not Found");
-
-    await expect(fetchRepoPackageJson(REPO)).resolves.toBeUndefined();
-  });
-
-  it("returns undefined when package.json is not valid JSON", async () => {
-    respond(200, "{ name: oops");
-
-    await expect(fetchRepoPackageJson(REPO)).resolves.toBeUndefined();
-  });
-
-  it("maps a server error to RequestError", async () => {
-    respond(503, "busy");
-
-    await expect(fetchRepoPackageJson(REPO)).rejects.toThrow(new RequestError("GitHub answered 503"));
-  });
-
-  it("maps 429 to RateLimitedError", async () => {
-    respond(429, "Too Many Requests", { "Retry-After": "300" });
-
-    const error = await fetchRepoPackageJson(REPO).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(RateLimitedError);
-    expect((error as RateLimitedError).retryAt).toBe(NOW + 300_000);
   });
 });

@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchGitHubRepo, fetchUnghStars, NotFoundError, RateLimitedError } from "./requests";
-import type * as RequestsModule from "./requests";
+import { NotFoundError, RateLimitedError } from "../utils/api";
+import { fetchGitHubRepo, fetchUnghStars } from "./requests";
 import { refreshStars } from "./stars";
 import type { BlockedUntil, StarsSnapshot } from "./types";
 
-vi.mock("./requests", async (importOriginal) => ({
-  ...(await importOriginal<typeof RequestsModule>()),
+vi.mock("./requests", () => ({
   fetchGitHubRepo: vi.fn(),
   fetchUnghStars: vi.fn(),
 }));

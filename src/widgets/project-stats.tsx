@@ -1,5 +1,5 @@
-import { ProjectStatsCard } from "../stats/project-stats-card";
+import { ProjectStatsPage } from "../pages/project-stats";
 
 export default function ProjectStats() {
-  return <ProjectStatsCard />;
+  return <ProjectStatsPage />;
 }

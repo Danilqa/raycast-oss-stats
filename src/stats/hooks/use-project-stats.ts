@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { loadProjects } from "../projects/storage";
-import type { Project } from "../projects/types";
-import { readGitHubToken } from "./github-token";
-import type { ProjectRow } from "./project-rows";
-import { toProjectRows } from "./project-rows";
-import type { RefreshMode } from "./refresh-policy";
-import { refreshStats } from "./refresh-stats";
-import { loadStatsStore } from "./storage";
+import { readGitHubToken } from "../../preferences";
+import { loadProjects } from "../../projects/storage";
+import type { Project } from "../../projects/types";
+import { toError } from "../../utils/error";
+import type { ProjectRow } from "../project-rows";
+import { toProjectRows } from "../project-rows";
+import type { RefreshMode } from "../refresh-policy";
+import { refreshStats } from "../refresh-stats";
+import { loadStatsStore } from "../storage";
 
 interface RefreshResult {
   /** How many metric fetches the refresh started; 0 when everything was refreshed too recently. */
@@ -155,8 +156,4 @@ export function useProjectStats(options: { pollIntervalMs?: number } = {}): {
   }, [show]);
 
   return { rows, isLoading, error, refresh, reload };
-}
-
-function toError(caught: unknown): Error {
-  return caught instanceof Error ? caught : new Error(String(caught));
 }

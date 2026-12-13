@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCount, formatExactCount, formatTimestamp } from "./format";
+import { formatCount, formatExactCount } from "./number-format";
 
 describe("formatCount", () => {
   it.each([
@@ -24,13 +24,5 @@ describe("formatExactCount", () => {
     [1, "download", "1 download"],
   ])("formats %d %s as %s", (count, noun, text) => {
     expect(formatExactCount(count, noun)).toBe(text);
-  });
-});
-
-describe("formatTimestamp", () => {
-  it("shows the local date and time", () => {
-    const local = new Date(2026, 11, 13, 14, 5).getTime();
-
-    expect(formatTimestamp(local)).toMatch(/^Dec 13, 2026, 2:05\sPM$/);
   });
 });

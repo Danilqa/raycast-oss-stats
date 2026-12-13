@@ -1,41 +1,30 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  fetchDownloads,
-  fetchGitHubRepo,
-  fetchLatestManifest,
-  fetchRepoPackageJson,
-  fetchUnghStars,
-  NotFoundError,
-  RateLimitedError,
-} from "../stats/requests";
-import type * as RequestsModule from "../stats/requests";
-import type { StatsStore } from "../stats/types";
+import { MAX_PROJECTS } from "../projects/constants";
+import { makeNpmProject } from "../projects/mocks";
+import { fetchLatestManifest, fetchRepoPackageJson } from "../projects/requests";
+import { DuplicateProjectError, ProjectLimitError } from "../projects/storage";
+import type { Project } from "../projects/types";
+import { NotFoundError, RateLimitedError } from "../utils/api";
 import { addTrackedProject } from "./add-tracked-project";
-import { DuplicateProjectError, ProjectLimitError } from "./storage";
-import type { Project } from "./types";
-import { MAX_PROJECTS } from "./types";
+import { fetchDownloads, fetchGitHubRepo, fetchUnghStars } from "./requests";
+import type { StatsStore } from "./types";
 
 const items = vi.hoisted(() => new Map<string, string>());
 const failingKeys = vi.hoisted(() => new Set<string>());
 
-vi.mock("@raycast/api", () => ({
-  LocalStorage: {
-    getItem: async (key: string) => items.get(key),
-    setItem: async (key: string, value: string) => {
-      if (failingKeys.has(key)) {
-        throw new Error(`Could not write ${key}`);
-      }
-      items.set(key, value);
-    },
-  },
-}));
+vi.mock("@raycast/api", async () => {
+  const { makeLocalStorage } = await import("../utils/mocks");
+  return { LocalStorage: makeLocalStorage(items, failingKeys) };
+});
 
-vi.mock("../stats/requests", async (importOriginal) => ({
-  ...(await importOriginal<typeof RequestsModule>()),
-  fetchDownloads: vi.fn(),
-  fetchGitHubRepo: vi.fn(),
+vi.mock("../projects/requests", () => ({
   fetchLatestManifest: vi.fn(),
   fetchRepoPackageJson: vi.fn(),
+}));
+
+vi.mock("./requests", () => ({
+  fetchDownloads: vi.fn(),
+  fetchGitHubRepo: vi.fn(),
   fetchUnghStars: vi.fn(),
 }));
 
@@ -76,10 +65,6 @@ function requestCount(): number {
   return Object.values(requests).reduce((sum, request) => sum + request.mock.calls.length, 0);
 }
 
-function npmProject(name: string, github?: Project["github"]): Project {
-  return { id: `npm:${name}`, name, npmPackage: name, github, addedAt: 1 };
-}
-
 function add(input: Parameters<typeof addTrackedProject>[0], signal = new AbortController().signal) {
   return addTrackedProject(input, { signal });
 }
@@ -104,7 +89,7 @@ describe("addTrackedProject", () => {
   it("adds the project and stores the stats it fetched", async () => {
     const added = await add(NPM_INPUT);
 
-    const project = { ...npmProject("node-file-router", REPO), addedAt: NOW };
+    const project = { ...makeNpmProject("node-file-router", REPO), addedAt: NOW };
     expect(added?.project).toEqual(project);
     expect(storedProjects()).toEqual([project]);
     expect(storedStats().projects[project.id]).toEqual(added?.stats);
@@ -113,34 +98,34 @@ describe("addTrackedProject", () => {
   });
 
   it(`sends no request when ${MAX_PROJECTS} projects are stored`, async () => {
-    storeProjects(Array.from({ length: MAX_PROJECTS }, (_, i) => npmProject(`p${i}`)));
+    storeProjects(Array.from({ length: MAX_PROJECTS }, (_, i) => makeNpmProject(`p${i}`)));
 
     await expect(add(NPM_INPUT)).rejects.toBeInstanceOf(ProjectLimitError);
     expect(requestCount()).toBe(0);
   });
 
   it("sends no request when the typed package is already stored", async () => {
-    storeProjects([npmProject("node-file-router")]);
+    storeProjects([makeNpmProject("node-file-router")]);
 
     await expect(add(NPM_INPUT)).rejects.toThrow(new DuplicateProjectError({ name: "node-file-router" }));
     expect(requestCount()).toBe(0);
   });
 
   it("sends no request when the typed repository is already stored", async () => {
-    storeProjects([npmProject("node-file-router", { owner: "danilqa", repo: "Node-File-Router" })]);
+    storeProjects([makeNpmProject("node-file-router", { owner: "danilqa", repo: "Node-File-Router" })]);
 
     await expect(add(GITHUB_INPUT)).rejects.toBeInstanceOf(DuplicateProjectError);
     expect(requestCount()).toBe(0);
   });
 
   it("fetches no stats for a duplicate found only by looking the project up", async () => {
-    storeProjects([npmProject("node-file-router")]);
+    storeProjects([makeNpmProject("node-file-router")]);
 
     await expect(add(GITHUB_INPUT)).rejects.toBeInstanceOf(DuplicateProjectError);
     expect(requests.packageJson).toHaveBeenCalledTimes(1);
     expect(requests.manifest).toHaveBeenCalledTimes(1);
     expect(requestCount()).toBe(2);
-    expect(storedProjects()).toEqual([npmProject("node-file-router")]);
+    expect(storedProjects()).toEqual([makeNpmProject("node-file-router")]);
   });
 
   it("drops a repository that does not exist when the project has a package", async () => {

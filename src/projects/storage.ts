@@ -1,6 +1,7 @@
 import { LocalStorage } from "@raycast/api";
+import { MAX_PROJECTS } from "./constants";
+import { isSameRepo } from "./repository-url";
 import type { GitHubRepo, Project } from "./types";
-import { isSameRepo, MAX_PROJECTS } from "./types";
 
 const PROJECTS_KEY = "projects:v1";
 

@@ -5,6 +5,8 @@ import unicorn from "eslint-plugin-unicorn";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
+const MOST_LINES = 200;
+
 export default defineConfig(
   globalIgnores(["dist/", "raycast-env.d.ts"]),
   { linterOptions: { noInlineConfig: true } },
@@ -47,7 +49,12 @@ export default defineConfig(
   },
   {
     // "Move Up" pairs with "Move Down"; the rule reads "Up" as a preposition.
-    files: ["src/projects/project-list/project-list.tsx"],
+    files: ["src/pages/manage-projects.tsx"],
     rules: { "@raycast/prefer-title-case": ["warn", { extraFixedCaseWords: ["Up"] }] },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.ts"],
+    rules: { "max-lines": ["error", { max: MOST_LINES, skipBlankLines: false, skipComments: false }] },
   },
 );

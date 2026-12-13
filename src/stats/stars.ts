@@ -1,5 +1,6 @@
 import type { GitHubRepo } from "../projects/types";
-import { fetchGitHubRepo, fetchUnghStars, RateLimitedError, RequestError } from "./requests";
+import { RateLimitedError, RequestError } from "../utils/api";
+import { fetchGitHubRepo, fetchUnghStars } from "./requests";
 import type { BlockedUntil, StarsSnapshot } from "./types";
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Project } from "../projects/types";
-import { formatTimestamp } from "./format";
+import { formatTimestamp } from "../utils/date-time";
 import { toProjectRows, toStatsSummary } from "./project-rows";
 import type { DownloadsSnapshot, ProjectStats, StarsSnapshot, StatsStore } from "./types";
 

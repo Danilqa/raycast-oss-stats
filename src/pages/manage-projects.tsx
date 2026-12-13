@@ -13,17 +13,18 @@ import {
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useEffect } from "react";
-import { ProjectLinkActions } from "../../stats/project-link-actions";
-import { projectRowAccessories } from "../../stats/project-row-accessories";
-import type { ProjectRow } from "../../stats/project-rows";
-import { REFRESH_FAILED_TITLE, summarizeRefresh } from "../../stats/refresh-summary";
-import { removeProjectStats } from "../../stats/storage";
-import { useProjectStats } from "../../stats/use-project-stats";
-import { AddProjectForm } from "../add-project-form";
-import { moveProject, removeProject } from "../storage";
-import { MAX_PROJECTS } from "../types";
+import { MAX_PROJECTS } from "../projects/constants";
+import { moveProject, removeProject } from "../projects/storage";
+import { ProjectLinkActions } from "../stats/components";
+import { useProjectStats } from "../stats/hooks";
+import { projectRowAccessories } from "../stats/project-row-accessories";
+import type { ProjectRow } from "../stats/project-rows";
+import { REFRESH_FAILED_TITLE, summarizeRefresh } from "../stats/refresh-summary";
+import { removeProjectStats } from "../stats/storage";
+import { getErrorMessage } from "../utils/error";
+import { AddProjectPage } from "./add-project";
 
-export function ProjectList() {
+export function ManageProjectsPage() {
   const { rows, isLoading, error, refresh, reload } = useProjectStats();
   const { pop } = useNavigation();
 
@@ -43,7 +44,7 @@ export function ProjectList() {
     } catch (refreshError) {
       toast.style = Toast.Style.Failure;
       toast.title = REFRESH_FAILED_TITLE;
-      toast.message = refreshError instanceof Error ? refreshError.message : String(refreshError);
+      toast.message = getErrorMessage(refreshError);
     }
   }
 
@@ -87,7 +88,7 @@ export function ProjectList() {
       icon={Icon.Plus}
       shortcut={Keyboard.Shortcut.Common.New}
       target={
-        <AddProjectForm
+        <AddProjectPage
           onAdded={() => {
             pop();
             reload();

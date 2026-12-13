@@ -1,15 +1,15 @@
 import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, showToast, Toast, Widget } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { MAX_PROJECTS } from "../../projects/types";
-import { ProjectLinkActions } from "../project-link-actions";
-import { projectRowAccessories } from "../project-row-accessories";
-import { REFRESH_FAILED_TITLE, summarizeRefresh } from "../refresh-summary";
-import { useProjectStats } from "../use-project-stats";
+import { MAX_PROJECTS } from "../projects/constants";
+import { ProjectLinkActions } from "../stats/components";
+import { useProjectStats } from "../stats/hooks";
+import { projectRowAccessories } from "../stats/project-row-accessories";
+import { REFRESH_FAILED_TITLE, summarizeRefresh } from "../stats/refresh-summary";
 
 // Raycast stops a widget whose action runs past about 30 s, so the action stops waiting and lets the run carry on.
 const REFRESH_ACTION_WAIT_MS = 25_000;
 
-export function ProjectStatsCard() {
+export function ProjectStatsPage() {
   const { rows, isLoading, error, refresh } = useProjectStats({ pollIntervalMs: 60_000 });
 
   async function refreshStats() {

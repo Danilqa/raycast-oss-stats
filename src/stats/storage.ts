@@ -1,4 +1,5 @@
 import { LocalStorage } from "@raycast/api";
+import { isRecord } from "../utils/json";
 import type { BlockedUntil, ProjectStats, StatsStore } from "./types";
 
 const STATS_KEY = "stats:v1";
@@ -53,8 +54,4 @@ export async function removeProjectStats(id: string): Promise<void> {
 
 function emptyStore(): StatsStore {
   return { projects: {}, blockedUntil: {} };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

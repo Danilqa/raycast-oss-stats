@@ -1,6 +1,7 @@
 import type { Project } from "../projects/types";
+import { formatTimestamp } from "../utils/date-time";
+import { formatCount, formatExactCount } from "../utils/number-format";
 import { totalDownloads } from "./downloads";
-import { formatCount, formatExactCount, formatTimestamp } from "./format";
 import type { FetchFailure, ProjectStats, StatsStore } from "./types";
 
 interface Metric {

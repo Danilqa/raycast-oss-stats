@@ -1,13 +1,13 @@
-import { ADD_PROJECT_BUDGET_MS } from "../stats/refresh-policy";
-import type { RefreshContext } from "../stats/refresh-stats";
-import { refreshProjectStats } from "../stats/refresh-stats";
-import { loadStatsStore, saveProjectStats } from "../stats/storage";
-import type { BlockedUntil, ProjectStats } from "../stats/types";
-import type { ProjectInput } from "./project-input";
-import { resolveProject } from "./resolve-project";
-import type { ProjectIdentity } from "./storage";
-import { addProject, ensureCanAdd } from "./storage";
-import type { Project } from "./types";
+import type { ProjectInput } from "../projects/project-input";
+import { resolveProject } from "../projects/resolve-project";
+import type { ProjectIdentity } from "../projects/storage";
+import { addProject, ensureCanAdd } from "../projects/storage";
+import type { Project } from "../projects/types";
+import type { RefreshContext } from "./refresh-metric";
+import { ADD_PROJECT_BUDGET_MS } from "./refresh-policy";
+import { refreshProjectStats } from "./refresh-stats";
+import { loadStatsStore, saveProjectStats } from "./storage";
+import type { BlockedUntil, ProjectStats } from "./types";
 
 export interface AddedProject {
   project: Project;

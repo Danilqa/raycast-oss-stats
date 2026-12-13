@@ -1,25 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  fetchGitHubRepo,
-  fetchLatestManifest,
-  fetchRepoPackageJson,
-  fetchUnghStars,
-  NotFoundError,
-  RequestError,
-} from "../stats/requests";
-import type * as RequestsModule from "../stats/requests";
+import { NotFoundError, RequestError } from "../utils/api";
+import { fetchLatestManifest, fetchRepoPackageJson } from "./requests";
 import { resolveProject } from "./resolve-project";
 
-vi.mock("../stats/requests", async (importOriginal) => ({
-  ...(await importOriginal<typeof RequestsModule>()),
+vi.mock("./requests", () => ({
   fetchLatestManifest: vi.fn(),
   fetchRepoPackageJson: vi.fn(),
-  fetchGitHubRepo: vi.fn(),
-  fetchUnghStars: vi.fn(),
 }));
 
 const manifest = vi.mocked(fetchLatestManifest);
 const packageJson = vi.mocked(fetchRepoPackageJson);
+const fetchMock = vi.fn<typeof fetch>();
 
 const NOW = Date.UTC(2026, 11, 13, 12, 0);
 const REPO = { owner: "Danilqa", repo: "node-file-router" };
@@ -29,11 +20,12 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   vi.resetAllMocks();
+  vi.stubGlobal("fetch", fetchMock);
 });
 
 afterEach(() => {
-  expect(fetchGitHubRepo).not.toHaveBeenCalled();
-  expect(fetchUnghStars).not.toHaveBeenCalled();
+  expect(fetchMock).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
