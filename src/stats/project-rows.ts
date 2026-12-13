@@ -6,7 +6,10 @@ import { FetchFailure, ProjectStats, StatsStore } from "./types";
 export type Metric = { text: string; tooltip: string };
 export type ProjectRow = {
   project: Project;
-  /** Package name without its scope, else the project name. */
+  /**
+   * The widget's title: the package name without its scope, else the project name; the full project name
+   * when another row would get the same short title. Manage Projects shows `project.name` instead.
+   */
   title: string;
   stars?: Metric;
   downloads?: Metric;
@@ -19,7 +22,16 @@ export type ProjectRow = {
 const NOT_LOADED: Metric = { text: "—", tooltip: "Not loaded yet" };
 
 export function toProjectRows(projects: Project[], store: StatsStore): ProjectRow[] {
-  return projects.map((project) => toProjectRow(project, store.projects[project.id] ?? {}));
+  const shortTitles = projects.map(shortTitle);
+  const keys = shortTitles.map((title) => title.toLowerCase());
+  return projects.map((project, index) => {
+    const shared = keys.filter((key) => key === keys[index]).length > 1;
+    return toProjectRow(project, shared ? project.name : shortTitles[index], store.projects[project.id] ?? {});
+  });
+}
+
+function shortTitle(project: Project): string {
+  return project.npmPackage?.replace(/^@[^/]+\//, "") ?? project.name;
 }
 
 /**
@@ -46,8 +58,8 @@ export function toStatsSummary(project: Project, stats: ProjectStats): string {
   return [...loaded, ...missing].join(" · ");
 }
 
-function toProjectRow(project: Project, stats: ProjectStats): ProjectRow {
-  const row: ProjectRow = { project, title: project.npmPackage?.replace(/^@[^/]+\//, "") ?? project.name };
+function toProjectRow(project: Project, title: string, stats: ProjectStats): ProjectRow {
+  const row: ProjectRow = { project, title };
   const staleNotes: string[] = [];
   if (project.github) {
     const { owner, repo } = project.github;

@@ -88,6 +88,23 @@ describe("toProjectRows", () => {
     expect(row.npmUrl).toBe("https://www.npmjs.com/package/@raycast/api");
   });
 
+  it("titles rows that would share a short title by their full names and leaves the others short", () => {
+    const scoped = (name: string): Project => ({ id: `npm:${name}`, name, npmPackage: name, addedAt: 1 });
+
+    const rows = toProjectRows([scoped("@a/utils"), SCOPED, scoped("@b/utils")], store({}));
+
+    expect(rows.map((row) => row.title)).toEqual(["@a/utils", "api", "@b/utils"]);
+  });
+
+  it("counts a repository named like a scoped package's short title as a clash, whatever the case", () => {
+    const repo: Project = { id: "github:o/utils", name: "Utils", github: { owner: "o", repo: "Utils" }, addedAt: 1 };
+    const scoped: Project = { id: "npm:@a/utils", name: "@a/utils", npmPackage: "@a/utils", addedAt: 1 };
+
+    const rows = toProjectRows([repo, scoped], store({}));
+
+    expect(rows.map((row) => row.title)).toEqual(["Utils", "@a/utils"]);
+  });
+
   it("says what failed, why and when the shown numbers are from", () => {
     const [row] = toProjectRows(
       [BOTH],

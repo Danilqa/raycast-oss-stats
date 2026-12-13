@@ -111,7 +111,7 @@ export function ProjectList() {
         <List.Item
           key={row.project.id}
           id={row.project.id}
-          title={row.title}
+          title={row.project.name}
           subtitle={row.project.github ? `${row.project.github.owner}/${row.project.github.repo}` : undefined}
           accessories={projectRowAccessories(row, Color.Orange)}
           actions={
