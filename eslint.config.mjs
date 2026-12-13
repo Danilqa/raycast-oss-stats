@@ -38,6 +38,50 @@ const componentPropsName = {
 
 const MOST_LINES = 200;
 
+const LEVEL_ORDER = "utils/ → preferences.ts → projects/ → stats/ → pages/ → the entry files";
+
+const ENTRIES = "add-project|manage-projects|widgets";
+
+const above = (folders, from = "(\\.\\./)+") => ({
+  regex: `^${from}(${folders})(/|$)`,
+  message: `A file imports only the levels before its own: ${LEVEL_ORDER}.`,
+});
+
+const NO_UI_IN_UTILS = {
+  regex: "^(react|@raycast/.+)$",
+  message: "utils/ knows no business, so it never imports React or Raycast.",
+};
+
+const ONLY_TESTS_IMPORT_MOCKS = {
+  regex: "(^|/)mocks$",
+  message: "Only *.test.ts files import mocks.",
+};
+
+const LEVELS = [
+  { folder: "src/utils", patterns: [above(`preferences|projects|stats|pages|${ENTRIES}`), NO_UI_IN_UTILS] },
+  { folder: "src/projects", patterns: [above(`stats|pages|${ENTRIES}`)] },
+  { folder: "src/stats", patterns: [above(`pages|${ENTRIES}`)] },
+  { folder: "src/pages", patterns: [above(ENTRIES)] },
+];
+
+const TEST_FILES = ["**/*.test.ts", "**/mocks.ts"];
+
+const restrictImports = (files, ignores, patterns) => ({
+  files,
+  ignores,
+  rules: { "@typescript-eslint/no-restricted-imports": ["error", { patterns }] },
+});
+
+// A later block replaces the options of an earlier one, so each lists them all.
+const restrictLevel = ({ folder, patterns }) => [
+  restrictImports([`${folder}/**`], TEST_FILES, [...patterns, ONLY_TESTS_IMPORT_MOCKS]),
+  restrictImports(
+    TEST_FILES.map((file) => `${folder}/${file}`),
+    [],
+    patterns,
+  ),
+];
+
 export default defineConfig(
   globalIgnores(["dist/", "raycast-env.d.ts"]),
   { linterOptions: { noInlineConfig: true } },
@@ -102,4 +146,10 @@ export default defineConfig(
     ignores: ["**/*.test.ts"],
     rules: { "max-lines": ["error", { max: MOST_LINES, skipBlankLines: false, skipComments: false }] },
   },
+  ...LEVELS.flatMap(restrictLevel),
+  restrictImports(
+    ["src/preferences.ts"],
+    [],
+    [above(`projects|stats|pages|${ENTRIES}`, "\\./"), ONLY_TESTS_IMPORT_MOCKS],
+  ),
 );
