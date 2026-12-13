@@ -188,7 +188,11 @@ function activeBlocks(blockedUntil: BlockedUntil, now: number): BlockedUntil {
 function toFailure(error: unknown, fallbackMessage: string, at: number): FetchFailure {
   const isRequestError =
     error instanceof RequestError || error instanceof NotFoundError || error instanceof RateLimitedError;
-  return { message: isRequestError ? error.message : fallbackMessage, at };
+  const failure: FetchFailure = { message: isRequestError ? error.message : fallbackMessage, at };
+  if (error instanceof NotFoundError) {
+    failure.notFound = true;
+  }
+  return failure;
 }
 
 function applyChanges(stats: ProjectStats | undefined, changes: (ProjectStats | undefined)[]): ProjectStats {

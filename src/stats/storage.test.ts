@@ -1,7 +1,7 @@
 import { LocalStorage } from "@raycast/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { loadStatsStore, saveStatsStore } from "./storage";
-import { StatsStore } from "./types";
+import { loadStatsStore, removeProjectStats, saveProjectStats, saveStatsStore } from "./storage";
+import { ProjectStats, StatsStore } from "./types";
 
 const items = vi.hoisted(() => new Map<string, string>());
 
@@ -63,5 +63,54 @@ describe("saveStatsStore", () => {
 
     expect(JSON.parse(items.get(KEY) ?? "")).toEqual(store);
     expect(await loadStatsStore()).toEqual(store);
+  });
+});
+
+describe("saveProjectStats", () => {
+  const STATS: ProjectStats = { stars: { count: 207, fetchedAt: 5, source: "ungh" } };
+
+  it("writes one entry and leaves the other entries and blocks as they are", async () => {
+    const other: ProjectStats = { downloads: { years: {}, fetchedAt: 1 } };
+    await saveStatsStore({ projects: { "npm:other": other }, blockedUntil: { npm: 9 } });
+
+    await saveProjectStats("npm:new", STATS, {});
+
+    expect(await loadStatsStore()).toEqual({
+      projects: { "npm:other": other, "npm:new": STATS },
+      blockedUntil: { npm: 9 },
+    });
+  });
+
+  it("sets only the blocks it is given", async () => {
+    await saveStatsStore({ projects: {}, blockedUntil: { npm: 9, github: 3 } });
+
+    await saveProjectStats("npm:new", STATS, { github: 20 });
+
+    expect((await loadStatsStore()).blockedUntil).toEqual({ npm: 9, github: 20 });
+  });
+
+  it("ignores a host given without a value", async () => {
+    await saveStatsStore({ projects: {}, blockedUntil: { npm: 9 } });
+
+    await saveProjectStats("npm:new", STATS, { npm: undefined });
+
+    expect((await loadStatsStore()).blockedUntil).toEqual({ npm: 9 });
+  });
+});
+
+describe("removeProjectStats", () => {
+  it("drops one entry and keeps the rest", async () => {
+    const kept: ProjectStats = { downloads: { years: {}, fetchedAt: 1 } };
+    await saveStatsStore({ projects: { "npm:gone": {}, "npm:kept": kept }, blockedUntil: { npm: 9 } });
+
+    await removeProjectStats("npm:gone");
+
+    expect(await loadStatsStore()).toEqual({ projects: { "npm:kept": kept }, blockedUntil: { npm: 9 } });
+  });
+
+  it("writes nothing when there is no entry", async () => {
+    await removeProjectStats("npm:missing");
+
+    expect(items.has(KEY)).toBe(false);
   });
 });

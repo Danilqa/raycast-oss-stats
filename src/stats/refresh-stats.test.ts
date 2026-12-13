@@ -146,7 +146,7 @@ describe("refreshStats", () => {
       stars: starsAt(STALE, 7),
       starsFailure: { message: "GitHub answered 500", at: NOW },
       downloads: downloadsAt(STALE, 9),
-      downloadsFailure: { message: 'No npm package named "a"', at: NOW },
+      downloadsFailure: { message: 'No npm package named "a"', at: NOW, notFound: true },
     });
   });
 
@@ -450,6 +450,22 @@ describe("refreshProjectStats", () => {
 
     expect(stats.stars).toEqual(starsAt(STALE, 7));
     expect(stats.starsFailure).toEqual({ message: "GitHub rate limit reached", at: NOW });
+  });
+
+  it("marks a failure whose project or repository does not exist", async () => {
+    stars.mockRejectedValueOnce(new NotFoundError("No GitHub repository o/a"));
+
+    const stats = await refreshProjectStats(A, undefined, context());
+
+    expect(stats.starsFailure).toEqual({ message: "No GitHub repository o/a", at: NOW, notFound: true });
+  });
+
+  it("does not mark a transient failure as not found", async () => {
+    stars.mockRejectedValueOnce(new RequestError("GitHub did not respond"));
+
+    const stats = await refreshProjectStats(A, undefined, context());
+
+    expect(stats.starsFailure).toEqual({ message: "GitHub did not respond", at: NOW });
   });
 
   it("uses a plain sentence for any other error", async () => {
