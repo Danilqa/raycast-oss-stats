@@ -45,6 +45,7 @@ export default defineConfig(
       // Raycast action handlers return their promise, which Raycast may wait on, so they are not wrapped in void.
       "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
       "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }],
+      "@typescript-eslint/switch-exhaustiveness-check": "error",
     },
   },
   {

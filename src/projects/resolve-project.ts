@@ -1,4 +1,5 @@
 import { NotFoundError } from "../utils/api";
+import { throwUnreachable } from "../utils/unreachable";
 import type { ProjectInput } from "./project-input";
 import { projectId } from "./project-id";
 import { isSameRepo, parseGitHubRepository } from "./repository-url";
@@ -7,12 +8,18 @@ import type { GitHubRepo, Project } from "./types";
 
 /** Turns what the user typed into a project, without calling api.github.com, so adding spends none of its limit. */
 export async function resolveProject(input: ProjectInput, signal?: AbortSignal): Promise<Project> {
-  if (input.kind === "npm") {
-    const manifest = await fetchManifest(input.name, signal);
-    return toProject({ npmPackage: manifest.name, github: parseGitHubRepository(manifest.repository) });
+  switch (input.kind) {
+    case "npm": {
+      const manifest = await fetchManifest(input.name, signal);
+      return toProject({ npmPackage: manifest.name, github: parseGitHubRepository(manifest.repository) });
+    }
+    case "github": {
+      const npmPackage = await findPackageOf(input.repo, signal);
+      return toProject({ npmPackage, github: input.repo });
+    }
+    default:
+      return throwUnreachable(input);
   }
-  const npmPackage = await findPackageOf(input.repo, signal);
-  return toProject({ npmPackage, github: input.repo });
 }
 
 async function fetchManifest(name: string, signal: AbortSignal | undefined) {

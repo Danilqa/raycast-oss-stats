@@ -3,6 +3,7 @@ import { resolveProject } from "../projects/resolve-project";
 import type { ProjectIdentity } from "../projects/storage";
 import { addProject, ensureCanAdd } from "../projects/storage";
 import type { Project } from "../projects/types";
+import { throwUnreachable } from "../utils/unreachable";
 import type { RefreshContext } from "./refresh-metric";
 import { ADD_PROJECT_BUDGET_MS } from "./refresh-policy";
 import { refreshProjectStats } from "./refresh-stats";
@@ -50,9 +51,14 @@ export async function addTrackedProject(
 }
 
 function identityOf(input: ProjectInput): ProjectIdentity {
-  return input.kind === "npm"
-    ? { name: input.name, npmPackage: input.name }
-    : { name: input.repo.repo, github: input.repo };
+  switch (input.kind) {
+    case "npm":
+      return { name: input.name, npmPackage: input.name };
+    case "github":
+      return { name: input.repo.repo, github: input.repo };
+    default:
+      return throwUnreachable(input);
+  }
 }
 
 /** A package's manifest can name a repository that no longer exists; keep the package and drop the repository. */

@@ -1,3 +1,5 @@
+import { throwUnreachable } from "../utils/unreachable";
+
 export const REFRESH_INTERVAL_MS = 12 * 60 * 60 * 1000;
 export const RETRY_AFTER_FAILURE_MS = 60 * 60 * 1000;
 export const MANUAL_REFRESH_MIN_INTERVAL_MS = 10 * 60 * 1000;
@@ -21,12 +23,17 @@ export function isDue(
   if (fetchedAt === undefined && failedAt === undefined) {
     return true;
   }
-  if (mode === "manual") {
-    const lastAttempt = Math.max(fetchedAt ?? -Infinity, failedAt ?? -Infinity);
-    return now - lastAttempt >= MANUAL_REFRESH_MIN_INTERVAL_MS;
+  switch (mode) {
+    case "manual": {
+      const lastAttempt = Math.max(fetchedAt ?? -Infinity, failedAt ?? -Infinity);
+      return now - lastAttempt >= MANUAL_REFRESH_MIN_INTERVAL_MS;
+    }
+    case "auto":
+      if (failedAt !== undefined && (fetchedAt === undefined || failedAt > fetchedAt)) {
+        return now - failedAt >= (notFound ? REFRESH_INTERVAL_MS : RETRY_AFTER_FAILURE_MS);
+      }
+      return fetchedAt !== undefined && now - fetchedAt >= REFRESH_INTERVAL_MS;
+    default:
+      return throwUnreachable(mode);
   }
-  if (failedAt !== undefined && (fetchedAt === undefined || failedAt > fetchedAt)) {
-    return now - failedAt >= (notFound ? REFRESH_INTERVAL_MS : RETRY_AFTER_FAILURE_MS);
-  }
-  return fetchedAt !== undefined && now - fetchedAt >= REFRESH_INTERVAL_MS;
 }
