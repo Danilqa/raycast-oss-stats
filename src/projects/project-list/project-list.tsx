@@ -34,12 +34,17 @@ export function ProjectList() {
   async function refreshAll() {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Refreshing stats…" });
     try {
-      const { attempted } = await refresh();
-      toast.style = Toast.Style.Success;
+      const { attempted, staleRows } = await refresh();
       if (attempted === 0) {
+        toast.style = Toast.Style.Success;
         toast.title = "Already up to date";
         toast.message = "Stats refresh at most every 10 minutes";
+      } else if (staleRows > 0) {
+        toast.style = Toast.Style.Failure;
+        toast.title = "Some stats could not be refreshed";
+        toast.message = "Hover the warning icon on a project to see why";
       } else {
+        toast.style = Toast.Style.Success;
         toast.title = "Stats refreshed";
       }
     } catch (refreshError) {
@@ -69,12 +74,18 @@ export function ProjectList() {
     }
     try {
       await removeProject(row.project.id);
-      await removeProjectStats(row.project.id);
-      reload();
-      await showToast({ style: Toast.Style.Success, title: `Removed ${row.project.name}` });
     } catch (removeError) {
       await showFailureToast(removeError, { title: `Could not remove ${row.project.name}` });
+      return;
     }
+    try {
+      await removeProjectStats(row.project.id);
+    } catch {
+      // The project is gone from the list, which is what counts; a leftover stats entry is pruned
+      // on the next refresh write.
+    }
+    reload();
+    await showToast({ style: Toast.Style.Success, title: `Removed ${row.project.name}` });
   }
 
   const addProjectAction = (

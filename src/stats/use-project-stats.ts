@@ -7,7 +7,13 @@ import { RefreshMode } from "./refresh-policy";
 import { refreshStats } from "./refresh-stats";
 import { loadStatsStore } from "./storage";
 
-type RunResult = { attempted: number; error?: Error };
+type RefreshResult = {
+  /** How many metric fetches the refresh started; 0 when everything was refreshed too recently. */
+  attempted: number;
+  /** How many rows have a stale note after it. */
+  staleRows: number;
+};
+type RunResult = RefreshResult & { error?: Error };
 type QueuedRun = { mode: RefreshMode; result: Promise<RunResult> };
 
 /**
@@ -19,7 +25,7 @@ export function useProjectStats(options: { pollIntervalMs?: number } = {}): {
   rows: ProjectRow[];
   isLoading: boolean;
   error?: Error;
-  refresh: () => Promise<{ attempted: number }>;
+  refresh: () => Promise<RefreshResult>;
   reload: () => void;
 } {
   const { pollIntervalMs } = options;
@@ -34,35 +40,36 @@ export function useProjectStats(options: { pollIntervalMs?: number } = {}): {
   const latestReadShown = useRef(0);
 
   /** Shows the projects and stats as stored now; a read that finishes after a later one is not shown. */
-  const show = useCallback(async (signal: AbortSignal): Promise<Project[]> => {
+  const show = useCallback(async (signal: AbortSignal): Promise<{ projects: Project[]; rows: ProjectRow[] }> => {
     const read = ++readsStarted.current;
     const [projects, store] = await Promise.all([loadProjects(), loadStatsStore()]);
+    const rows = toProjectRows(projects, store);
     if (!signal.aborted && read > latestReadShown.current) {
       latestReadShown.current = read;
-      setRows(toProjectRows(projects, store));
+      setRows(rows);
       setError(undefined);
     }
-    return projects;
+    return { projects, rows };
   }, []);
 
   const run = useCallback(
     async (mode: RefreshMode): Promise<RunResult> => {
       const signal = lifetime.current;
       if (!signal || signal.aborted) {
-        return { attempted: 0 };
+        return { attempted: 0, staleRows: 0 };
       }
       try {
-        const projects = await show(signal);
+        const { projects } = await show(signal);
         const { attempted } = await refreshStats(projects, { mode, token: readGitHubToken(), signal });
         // Read the list again: a project added, moved or removed during the run must not reappear as it was.
-        await show(signal);
-        return { attempted };
+        const { rows } = await show(signal);
+        return { attempted, staleRows: rows.filter((row) => row.staleNote).length };
       } catch (caught) {
         const storageError = toError(caught);
         if (!signal.aborted) {
           setError(storageError);
         }
-        return { attempted: 0, error: storageError };
+        return { attempted: 0, staleRows: 0, error: storageError };
       }
     },
     [show],
@@ -123,11 +130,11 @@ export function useProjectStats(options: { pollIntervalMs?: number } = {}): {
   }, [schedule, pollIntervalMs]);
 
   const refresh = useCallback(async () => {
-    const { attempted, error: storageError } = await schedule("manual");
+    const { error: storageError, ...result } = await schedule("manual");
     if (storageError) {
       throw storageError;
     }
-    return { attempted };
+    return result;
   }, [schedule]);
 
   // Does not wait for a run in progress: an add, move or remove shows at once, and needs no fetch.
