@@ -1,6 +1,6 @@
 import { LocalStorage } from "@raycast/api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { makeNpmProject } from "../projects/mocks";
+import { makeNpmProject, storeProjects } from "../projects/mocks";
 import type { Project } from "../projects/types";
 import { NotFoundError, RateLimitedError, RequestError } from "../utils/api";
 import { HOUR_MS, MINUTE_MS } from "../utils/date-time";
@@ -57,10 +57,6 @@ function stored(store: Partial<StatsStore>) {
   items.set(KEY, JSON.stringify({ projects: {}, blockedUntil: {}, ...store }));
 }
 
-function storedProjects(projects: Project[]) {
-  items.set("projects:v1", JSON.stringify(projects));
-}
-
 function saved(): StatsStore {
   return readSavedStats(items);
 }
@@ -89,7 +85,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   items.clear();
-  storedProjects([A, B, C]);
+  storeProjects(items, [A, B, C]);
   stars.mockReset();
   downloads.mockReset();
   stars.mockImplementation((_, __, ctx) => Promise.resolve(starsAt(ctx.now, 100)));
@@ -472,10 +468,10 @@ describe("refreshStats", () => {
 
   it("keeps the stats of a project added to storage during the run", async () => {
     const D = project("d");
-    storedProjects([A]);
+    storeProjects(items, [A]);
     stored({ projects: { [A.id]: { stars: starsAt(STALE), downloads: downloadsAt(FRESH) } } });
     stars.mockImplementation((_, __, ctx) => {
-      storedProjects([A, D]);
+      storeProjects(items, [A, D]);
       stored({ projects: { [A.id]: { stars: starsAt(STALE), downloads: downloadsAt(FRESH) }, [D.id]: fresh() } });
       return Promise.resolve(starsAt(ctx.now, 100));
     });
@@ -489,10 +485,10 @@ describe("refreshStats", () => {
   });
 
   it("prunes a project removed from storage during the run even though it was in the list given", async () => {
-    storedProjects([A, B]);
+    storeProjects(items, [A, B]);
     stored({ projects: { [A.id]: { stars: starsAt(STALE) }, [B.id]: { stars: starsAt(STALE) } } });
     stars.mockImplementation((repo, __, ctx) => {
-      storedProjects([A]);
+      storeProjects(items, [A]);
       return Promise.resolve(starsAt(ctx.now, repo.repo === "a" ? 1 : 2));
     });
 

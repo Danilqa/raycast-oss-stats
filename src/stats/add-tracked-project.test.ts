@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_PROJECTS } from "../projects/constants";
-import { makeNpmProject } from "../projects/mocks";
+import { makeNpmProject, storeProjects } from "../projects/mocks";
 import { fetchLatestManifest, fetchRepoPackageJson } from "../projects/requests";
 import { DuplicateProjectError, ProjectLimitError } from "../projects/storage";
-import type { Project } from "../projects/types";
 import { NotFoundError, RateLimitedError } from "../utils/api";
 import { HOUR_MS } from "../utils/date-time";
 import { toError } from "../utils/error";
@@ -46,10 +45,6 @@ const YEARS = 2026 - 2015 + 1;
 const REPO = { owner: "Danilqa", repo: "node-file-router" };
 const NPM_INPUT = { kind: "npm", name: "node-file-router" } as const;
 const GITHUB_INPUT = { kind: "github", repo: REPO } as const;
-
-function storeProjects(projects: Project[]) {
-  items.set(PROJECTS_KEY, JSON.stringify(projects));
-}
 
 function storeStats(store: StatsStore) {
   items.set(STATS_KEY, JSON.stringify(store));
@@ -100,28 +95,31 @@ describe("addTrackedProject", () => {
   });
 
   it(`sends no request when ${MAX_PROJECTS} projects are stored`, async () => {
-    storeProjects(Array.from({ length: MAX_PROJECTS }, (_, i) => makeNpmProject(`p${i}`)));
+    storeProjects(
+      items,
+      Array.from({ length: MAX_PROJECTS }, (_, i) => makeNpmProject(`p${i}`)),
+    );
 
     await expect(add(NPM_INPUT)).rejects.toBeInstanceOf(ProjectLimitError);
     expect(requestCount()).toBe(0);
   });
 
   it("sends no request when the typed package is already stored", async () => {
-    storeProjects([makeNpmProject("node-file-router")]);
+    storeProjects(items, [makeNpmProject("node-file-router")]);
 
     await expect(add(NPM_INPUT)).rejects.toThrow(new DuplicateProjectError({ name: "node-file-router" }));
     expect(requestCount()).toBe(0);
   });
 
   it("sends no request when the typed repository is already stored", async () => {
-    storeProjects([makeNpmProject("node-file-router", { owner: "danilqa", repo: "Node-File-Router" })]);
+    storeProjects(items, [makeNpmProject("node-file-router", { owner: "danilqa", repo: "Node-File-Router" })]);
 
     await expect(add(GITHUB_INPUT)).rejects.toBeInstanceOf(DuplicateProjectError);
     expect(requestCount()).toBe(0);
   });
 
   it("fetches no stats for a duplicate found only by looking the project up", async () => {
-    storeProjects([makeNpmProject("node-file-router")]);
+    storeProjects(items, [makeNpmProject("node-file-router")]);
 
     await expect(add(GITHUB_INPUT)).rejects.toBeInstanceOf(DuplicateProjectError);
     expect(requests.packageJson).toHaveBeenCalledTimes(1);
