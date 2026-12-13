@@ -14,7 +14,9 @@ import {
 import { showFailureToast } from "@raycast/utils";
 import { useEffect } from "react";
 import { ProjectLinkActions } from "../../stats/project-link-actions";
+import { projectRowAccessories } from "../../stats/project-row-accessories";
 import { ProjectRow } from "../../stats/project-rows";
+import { REFRESH_FAILED_TITLE, summarizeRefresh } from "../../stats/refresh-summary";
 import { removeProjectStats } from "../../stats/storage";
 import { useProjectStats } from "../../stats/use-project-stats";
 import { AddProjectForm } from "../add-project-form";
@@ -34,22 +36,13 @@ export function ProjectList() {
   async function refreshAll() {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Refreshing stats…" });
     try {
-      const { attempted, staleRows } = await refresh();
-      if (attempted === 0) {
-        toast.style = Toast.Style.Success;
-        toast.title = "Already up to date";
-        toast.message = "Stats refresh at most every 10 minutes";
-      } else if (staleRows > 0) {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Some stats could not be refreshed";
-        toast.message = "Hover the warning icon on a project to see why";
-      } else {
-        toast.style = Toast.Style.Success;
-        toast.title = "Stats refreshed";
-      }
+      const { failed, title, message } = summarizeRefresh(await refresh());
+      toast.style = failed ? Toast.Style.Failure : Toast.Style.Success;
+      toast.title = title;
+      toast.message = message;
     } catch (refreshError) {
       toast.style = Toast.Style.Failure;
-      toast.title = "Could not refresh stats";
+      toast.title = REFRESH_FAILED_TITLE;
       toast.message = refreshError instanceof Error ? refreshError.message : String(refreshError);
     }
   }
@@ -120,7 +113,7 @@ export function ProjectList() {
           id={row.project.id}
           title={row.title}
           subtitle={row.project.github ? `${row.project.github.owner}/${row.project.github.repo}` : undefined}
-          accessories={accessoriesOf(row)}
+          accessories={projectRowAccessories(row, Color.Orange)}
           actions={
             <ActionPanel>
               <ProjectLinkActions row={row} />
@@ -162,18 +155,4 @@ export function ProjectList() {
       ))}
     </List>
   );
-}
-
-function accessoriesOf(row: ProjectRow): List.Item.Accessory[] {
-  const accessories: List.Item.Accessory[] = [];
-  if (row.staleNote) {
-    accessories.push({ icon: { source: Icon.Warning, tintColor: Color.Orange }, tooltip: row.staleNote });
-  }
-  if (row.stars) {
-    accessories.push({ icon: Icon.Star, text: row.stars.text, tooltip: row.stars.tooltip });
-  }
-  if (row.downloads) {
-    accessories.push({ icon: Icon.Download, text: row.downloads.text, tooltip: row.downloads.tooltip });
-  }
-  return accessories;
 }
