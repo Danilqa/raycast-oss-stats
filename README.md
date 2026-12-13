@@ -9,6 +9,19 @@
 - **GitHub stars** for each repository.
 - **No token needed**, and the stats refresh at most twice a day.
 
+## ⚡ Install
+
+OSS Stats is not in the Raycast Store yet. Install it from source. You need Node 22 or later.
+
+```bash
+git clone https://github.com/Danilqa/raycast-oss-stats.git
+cd raycast-oss-stats
+npm install
+npm run dev
+```
+
+Raycast adds the extension. You can stop the command then: the extension stays installed.
+
 ## 🎠 How to use
 
 1. Run **Add Project** and type an npm package or a GitHub repository. You can add up to 12.
