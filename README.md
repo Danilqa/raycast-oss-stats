@@ -1,3 +1,5 @@
+<img src="./media/widget.png" alt="The Project Stats widget in Raycast: three projects with their stars and npm downloads" width="100%" />
+
 # OSS Stats
 
 <img align="right" width="92" height="92" title="OSS Stats logo" src="./assets/extension-icon.png" />
@@ -29,7 +31,7 @@ Raycast adds the extension. You can stop the command then: the extension stays i
 
 The widget shows your projects with their stars and all-time downloads. It needs Raycast 2.16 or later.
 
-## 📚 Docs
+## 🧐 Docs
 
 - [Using OSS Stats](docs/usage.md): projects and the widget.
 - [Data and limits](docs/data-and-limits.md): where the numbers come from and how often they refresh.
