@@ -27,10 +27,21 @@ export async function loadProjects(): Promise<Project[]> {
   }
   try {
     const projects: unknown = JSON.parse(stored);
-    return Array.isArray(projects) ? projects : [];
+    return Array.isArray(projects) ? projects.filter(isStoredProject) : [];
   } catch {
     return [];
   }
+}
+
+function isStoredProject(value: unknown): value is Project {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "string" &&
+    "name" in value &&
+    typeof value.name === "string"
+  );
 }
 
 /** Resolves with the stored list when `project` may be added; rejects as `addProject` would. */

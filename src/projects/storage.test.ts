@@ -64,6 +64,12 @@ describe("loadProjects", () => {
     expect(await loadProjects()).toEqual([]);
   });
 
+  it("keeps only the stored elements that have a string id and name", async () => {
+    const valid = npmProject("react");
+    await LocalStorage.setItem(KEY, JSON.stringify([null, 1, {}, { id: 2, name: "x" }, { id: "x" }, valid]));
+    expect(await loadProjects()).toEqual([valid]);
+  });
+
   it("returns the stored projects in order", async () => {
     const projects = [npmProject("react"), githubProject("o", "r")];
     await store(projects);
