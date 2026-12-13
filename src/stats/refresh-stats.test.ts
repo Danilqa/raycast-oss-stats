@@ -1,0 +1,416 @@
+import { LocalStorage } from "@raycast/api";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Project } from "../projects/types";
+import { refreshDownloads } from "./downloads";
+import { REFRESH_INTERVAL_MS, REQUEST_BUDGET_MS } from "./refresh-policy";
+import { refreshProjectStats, refreshStats } from "./refresh-stats";
+import { NotFoundError, RateLimitedError, RequestError } from "./requests";
+import { refreshStars } from "./stars";
+import { DownloadsSnapshot, ProjectStats, StarsSnapshot, StatsStore } from "./types";
+
+const items = vi.hoisted(() => new Map<string, string>());
+
+vi.mock("@raycast/api", () => ({
+  LocalStorage: {
+    getItem: vi.fn(async (key: string) => items.get(key)),
+    setItem: vi.fn(async (key: string, value: string) => {
+      items.set(key, value);
+    }),
+    removeItem: vi.fn(async (key: string) => {
+      items.delete(key);
+    }),
+  },
+}));
+
+vi.mock("./stars", () => ({ refreshStars: vi.fn() }));
+
+vi.mock("./downloads", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./downloads")>()),
+  refreshDownloads: vi.fn(),
+}));
+
+const stars = vi.mocked(refreshStars);
+const downloads = vi.mocked(refreshDownloads);
+const setItem = vi.mocked(LocalStorage.setItem);
+const getItem = vi.mocked(LocalStorage.getItem);
+
+const KEY = "stats:v1";
+const NOW = Date.UTC(2026, 11, 13, 12, 0);
+const HOUR = 60 * 60 * 1000;
+const STALE = NOW - REFRESH_INTERVAL_MS;
+const FRESH = NOW - HOUR;
+
+function project(name: string, repo = name): Project {
+  return { id: `npm:${name}`, name, npmPackage: name, github: { owner: "o", repo }, addedAt: 1 };
+}
+
+function starsAt(fetchedAt: number, count = 1): StarsSnapshot {
+  return { count, fetchedAt, source: "github" };
+}
+
+function downloadsAt(fetchedAt: number, total = 1): DownloadsSnapshot {
+  return { years: { "2026": { downloads: total, final: false } }, fetchedAt };
+}
+
+function fresh(): ProjectStats {
+  return { stars: starsAt(FRESH), downloads: downloadsAt(FRESH) };
+}
+
+function stored(store: Partial<StatsStore>) {
+  items.set(KEY, JSON.stringify({ projects: {}, blockedUntil: {}, ...store }));
+}
+
+function saved(): StatsStore {
+  return JSON.parse(items.get(KEY) ?? "null");
+}
+
+function context(overrides: Partial<Parameters<typeof refreshProjectStats>[2]> = {}) {
+  return { now: NOW, mode: "auto" as const, blockedUntil: {}, deadline: NOW + REQUEST_BUDGET_MS, ...overrides };
+}
+
+const A = project("a");
+const B = project("b");
+const C = project("c");
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+  items.clear();
+  stars.mockReset();
+  downloads.mockReset();
+  stars.mockImplementation(async (_, __, ctx) => starsAt(ctx.now, 100));
+  downloads.mockImplementation(async (_, __, now) => downloadsAt(now, 500));
+  setItem.mockClear();
+  getItem.mockClear();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("refreshStats", () => {
+  it("makes no call and writes nothing when nothing is due", async () => {
+    stored({ projects: { [A.id]: fresh(), [B.id]: fresh() } });
+
+    const result = await refreshStats([A, B], { mode: "auto" });
+
+    expect(result).toEqual({
+      store: { projects: { [A.id]: fresh(), [B.id]: fresh() }, blockedUntil: {} },
+      attempted: 0,
+    });
+    expect(stars).not.toHaveBeenCalled();
+    expect(downloads).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it("fetches only the stale stars", async () => {
+    stored({ projects: { [A.id]: { ...fresh(), stars: starsAt(STALE, 7) }, [B.id]: fresh() } });
+
+    const result = await refreshStats([A, B], { mode: "auto", token: "ghp_x" });
+
+    expect(stars).toHaveBeenCalledTimes(1);
+    expect(stars).toHaveBeenCalledWith(
+      A.github,
+      starsAt(STALE, 7),
+      expect.objectContaining({ now: NOW, token: "ghp_x" }),
+      undefined,
+    );
+    expect(downloads).not.toHaveBeenCalled();
+    expect(result.attempted).toBe(1);
+    expect(result.store.projects[A.id]).toEqual({ ...fresh(), stars: starsAt(NOW, 100) });
+    expect(saved()).toEqual(result.store);
+  });
+
+  it("fetches everything for a project with no stats", async () => {
+    const result = await refreshStats([A], { mode: "auto" });
+
+    expect(result.attempted).toBe(2);
+    expect(downloads).toHaveBeenCalledWith("a", undefined, NOW, undefined, undefined);
+    expect(saved().projects[A.id]).toEqual({ stars: starsAt(NOW, 100), downloads: downloadsAt(NOW, 500) });
+  });
+
+  it("keeps the old snapshot and records the failure when a fetch fails", async () => {
+    stored({ projects: { [A.id]: { stars: starsAt(STALE, 7), downloads: downloadsAt(STALE, 9) } } });
+    stars.mockRejectedValueOnce(new RequestError("GitHub answered 500"));
+    downloads.mockRejectedValueOnce(new NotFoundError('No npm package named "a"'));
+
+    const result = await refreshStats([A], { mode: "auto" });
+
+    expect(result.attempted).toBe(2);
+    expect(saved().projects[A.id]).toEqual({
+      stars: starsAt(STALE, 7),
+      starsFailure: { message: "GitHub answered 500", at: NOW },
+      downloads: downloadsAt(STALE, 9),
+      downloadsFailure: { message: 'No npm package named "a"', at: NOW },
+    });
+  });
+
+  it("clears the failure when the next attempt succeeds", async () => {
+    stored({
+      projects: {
+        [A.id]: {
+          stars: starsAt(STALE, 7),
+          starsFailure: { message: "GitHub answered 500", at: NOW - 2 * HOUR },
+          downloads: downloadsAt(STALE, 9),
+          downloadsFailure: { message: "npm answered 500", at: NOW - 2 * HOUR },
+        },
+      },
+    });
+
+    await refreshStats([A], { mode: "auto" });
+
+    expect(saved().projects[A.id]).toStrictEqual({ stars: starsAt(NOW, 100), downloads: downloadsAt(NOW, 500) });
+  });
+
+  it("stops npm calls after an npm rate limit while stars continue", async () => {
+    const retryAt = NOW + 2 * HOUR;
+    downloads.mockRejectedValueOnce(new RateLimitedError("npm rate limit reached", retryAt));
+
+    const result = await refreshStats([A, B, C], { mode: "auto" });
+
+    expect(downloads).toHaveBeenCalledTimes(1);
+    expect(stars).toHaveBeenCalledTimes(3);
+    expect(result.attempted).toBe(4);
+    expect(saved().blockedUntil).toEqual({ npm: retryAt });
+    expect(saved().projects[A.id].downloadsFailure).toEqual({ message: "npm rate limit reached", at: NOW });
+    expect(saved().projects[B.id]).toEqual({ stars: starsAt(NOW, 100) });
+  });
+
+  it("skips a blocked npm host even in manual mode", async () => {
+    stored({
+      projects: { [A.id]: { stars: starsAt(STALE), downloads: downloadsAt(STALE) } },
+      blockedUntil: { npm: NOW + 1 },
+    });
+
+    const result = await refreshStats([A], { mode: "manual" });
+
+    expect(downloads).not.toHaveBeenCalled();
+    expect(stars).toHaveBeenCalledTimes(1);
+    expect(result.attempted).toBe(1);
+    expect(saved().blockedUntil).toEqual({ npm: NOW + 1 });
+  });
+
+  it("drops an expired block and asks the host again", async () => {
+    stored({ projects: { [A.id]: fresh() }, blockedUntil: { npm: NOW, github: NOW - 1 } });
+
+    const result = await refreshStats([A], { mode: "manual" });
+
+    expect(downloads).toHaveBeenCalledTimes(1);
+    expect(result.store.blockedUntil).toEqual({});
+    expect(saved().blockedUntil).toEqual({});
+  });
+
+  it("skips stars while api.github.com is blocked and a token is set", async () => {
+    stored({
+      projects: { [A.id]: { stars: starsAt(STALE), downloads: downloadsAt(FRESH) } },
+      blockedUntil: { github: NOW + HOUR },
+    });
+
+    const result = await refreshStats([A], { mode: "auto", token: "ghp_x" });
+
+    expect(stars).not.toHaveBeenCalled();
+    expect(result.attempted).toBe(0);
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it("still asks for stars while api.github.com is blocked and no token is set", async () => {
+    stored({
+      projects: { [A.id]: { stars: starsAt(STALE), downloads: downloadsAt(FRESH) } },
+      blockedUntil: { github: NOW + HOUR },
+    });
+
+    await refreshStats([A], { mode: "auto" });
+
+    expect(stars).toHaveBeenCalledTimes(1);
+  });
+
+  it("stores a GitHub block set while fetching stars", async () => {
+    stars.mockImplementation(async (_, __, ctx) => {
+      ctx.blockedUntil.github = NOW + HOUR;
+      return { count: 3, fetchedAt: ctx.now, source: "ungh" };
+    });
+
+    await refreshStats([A], { mode: "auto" });
+
+    expect(saved().blockedUntil).toEqual({ github: NOW + HOUR });
+  });
+
+  it("stops stars calls after a rate limit from ungh.cc", async () => {
+    stars.mockRejectedValueOnce(new RateLimitedError("ungh.cc rate limit reached", NOW + HOUR));
+
+    const result = await refreshStats([A, B], { mode: "auto" });
+
+    expect(stars).toHaveBeenCalledTimes(1);
+    expect(downloads).toHaveBeenCalledTimes(2);
+    expect(result.attempted).toBe(3);
+  });
+
+  it("starts no call after the deadline", async () => {
+    stars.mockImplementation(async (_, __, ctx) => {
+      vi.setSystemTime(NOW + REQUEST_BUDGET_MS);
+      return starsAt(ctx.now, 100);
+    });
+    stored({ projects: { [A.id]: { downloads: downloadsAt(FRESH) }, [B.id]: { downloads: downloadsAt(FRESH) } } });
+
+    const result = await refreshStats([A, B], { mode: "auto" });
+
+    expect(stars).toHaveBeenCalledTimes(1);
+    expect(result.attempted).toBe(1);
+    expect(saved().projects[B.id]).toEqual({ downloads: downloadsAt(FRESH) });
+  });
+
+  it("prunes the stats of removed projects", async () => {
+    stored({ projects: { [A.id]: { stars: starsAt(STALE), downloads: downloadsAt(FRESH) }, "npm:gone": fresh() } });
+
+    const result = await refreshStats([A], { mode: "auto" });
+
+    expect(Object.keys(saved().projects)).toEqual([A.id]);
+    expect(result.store).toEqual(saved());
+  });
+
+  it("keeps entries and blocks written by someone else during the run", async () => {
+    stored({ projects: { [A.id]: { stars: starsAt(STALE), downloads: downloadsAt(FRESH) }, [B.id]: fresh() } });
+    stars.mockImplementation(async (_, __, ctx) => {
+      stored({
+        projects: {
+          [A.id]: { stars: starsAt(STALE), downloads: downloadsAt(NOW, 42) },
+          [B.id]: { stars: starsAt(NOW, 77) },
+        },
+        blockedUntil: { npm: NOW + HOUR },
+      });
+      return starsAt(ctx.now, 100);
+    });
+
+    const result = await refreshStats([A, B], { mode: "auto" });
+
+    expect(saved()).toEqual({
+      projects: {
+        [A.id]: { stars: starsAt(NOW, 100), downloads: downloadsAt(NOW, 42) },
+        [B.id]: { stars: starsAt(NOW, 77) },
+      },
+      blockedUntil: { npm: NOW + HOUR },
+    });
+    expect(result.store).toEqual(saved());
+  });
+
+  it("visits projects in list order and never overlaps calls to the same host", async () => {
+    const calls: string[] = [];
+    const inFlight = { stars: 0, downloads: 0 };
+    let maxInFlight = { stars: 0, downloads: 0 };
+    let bothHostsAtOnce = false;
+    async function track(host: "stars" | "downloads", name: string) {
+      calls.push(`${host}:${name}`);
+      inFlight[host]++;
+      maxInFlight = {
+        stars: Math.max(maxInFlight.stars, inFlight.stars),
+        downloads: Math.max(maxInFlight.downloads, inFlight.downloads),
+      };
+      bothHostsAtOnce ||= inFlight.stars > 0 && inFlight.downloads > 0;
+      for (let tick = 0; tick < 5; tick++) {
+        await Promise.resolve();
+      }
+      inFlight[host]--;
+    }
+    stars.mockImplementation(async (repo, _, ctx) => {
+      await track("stars", repo.repo);
+      return starsAt(ctx.now);
+    });
+    downloads.mockImplementation(async (pkg, _, now) => {
+      await track("downloads", pkg);
+      return downloadsAt(now);
+    });
+
+    await refreshStats([C, A, B], { mode: "auto" });
+
+    expect(calls.filter((call) => call.startsWith("stars:"))).toEqual(["stars:c", "stars:a", "stars:b"]);
+    expect(calls.filter((call) => call.startsWith("downloads:"))).toEqual([
+      "downloads:c",
+      "downloads:a",
+      "downloads:b",
+    ]);
+    expect(maxInFlight).toEqual({ stars: 1, downloads: 1 });
+    expect(bothHostsAtOnce).toBe(true);
+  });
+
+  it("passes the signal on and starts no call once it is aborted", async () => {
+    const controller = new AbortController();
+    stars.mockImplementation(async () => {
+      controller.abort();
+      throw controller.signal.reason;
+    });
+    stored({ projects: { [A.id]: { downloads: downloadsAt(FRESH) }, [B.id]: { downloads: downloadsAt(FRESH) } } });
+
+    const result = await refreshStats([A, B], { mode: "auto", signal: controller.signal });
+
+    expect(stars).toHaveBeenCalledTimes(1);
+    expect(stars.mock.calls[0][3]).toBe(controller.signal);
+    expect(result.attempted).toBe(1);
+    expect(saved().projects[A.id].starsFailure).toEqual({ message: "Could not refresh stars", at: NOW });
+  });
+});
+
+describe("refreshProjectStats", () => {
+  it("refreshes both metrics without touching storage", async () => {
+    const stats = await refreshProjectStats(A, undefined, context());
+
+    expect(stats).toEqual({ stars: starsAt(NOW, 100), downloads: downloadsAt(NOW, 500) });
+    expect(getItem).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it("refreshes only the metrics the project has", async () => {
+    const githubOnly: Project = { id: "github:o/r", name: "r", github: { owner: "o", repo: "r" }, addedAt: 1 };
+
+    expect(await refreshProjectStats(githubOnly, undefined, context())).toEqual({ stars: starsAt(NOW, 100) });
+    expect(downloads).not.toHaveBeenCalled();
+  });
+
+  it("keeps the error message of a request error", async () => {
+    stars.mockRejectedValueOnce(new RateLimitedError("GitHub rate limit reached", NOW + HOUR));
+
+    const stats = await refreshProjectStats(A, { stars: starsAt(STALE, 7) }, context({ token: "ghp_x" }));
+
+    expect(stats.stars).toEqual(starsAt(STALE, 7));
+    expect(stats.starsFailure).toEqual({ message: "GitHub rate limit reached", at: NOW });
+  });
+
+  it("uses a plain sentence for any other error", async () => {
+    downloads.mockRejectedValueOnce(new TypeError("x is undefined"));
+
+    const stats = await refreshProjectStats(A, undefined, context());
+
+    expect(stats.downloadsFailure).toEqual({ message: "Could not refresh downloads", at: NOW });
+  });
+
+  it("sets the npm block on an npm rate limit", async () => {
+    downloads.mockRejectedValueOnce(new RateLimitedError("npm rate limit reached", NOW + HOUR));
+    const ctx = context();
+
+    await refreshProjectStats(A, undefined, ctx);
+
+    expect(ctx.blockedUntil).toEqual({ npm: NOW + HOUR });
+  });
+
+  it("leaves a metric that is not due untouched", async () => {
+    const previous: ProjectStats = {
+      stars: starsAt(FRESH, 7),
+      starsFailure: { message: "old", at: FRESH - 1 },
+      downloads: downloadsAt(STALE),
+    };
+
+    const stats = await refreshProjectStats(A, previous, context());
+
+    expect(stars).not.toHaveBeenCalled();
+    expect(stats).toEqual({
+      stars: starsAt(FRESH, 7),
+      starsFailure: { message: "old", at: FRESH - 1 },
+      downloads: downloadsAt(NOW, 500),
+    });
+  });
+
+  it("starts nothing past the deadline", async () => {
+    expect(await refreshProjectStats(A, undefined, context({ deadline: NOW }))).toEqual({});
+    expect(stars).not.toHaveBeenCalled();
+    expect(downloads).not.toHaveBeenCalled();
+  });
+});

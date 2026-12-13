@@ -1,0 +1,22 @@
+export const REFRESH_INTERVAL_MS = 12 * 60 * 60 * 1000;
+export const RETRY_AFTER_FAILURE_MS = 60 * 60 * 1000;
+export const MANUAL_REFRESH_MIN_INTERVAL_MS = 10 * 60 * 1000;
+/** A refresh starts no new request this long after it began; a widget run is killed at 30 s. */
+export const REQUEST_BUDGET_MS = 20_000;
+
+export type RefreshMode = "auto" | "manual";
+
+export function isDue(metric: { fetchedAt?: number; failedAt?: number }, now: number, mode: RefreshMode): boolean {
+  const { fetchedAt, failedAt } = metric;
+  if (fetchedAt === undefined && failedAt === undefined) {
+    return true;
+  }
+  if (mode === "manual") {
+    const lastAttempt = Math.max(fetchedAt ?? -Infinity, failedAt ?? -Infinity);
+    return now - lastAttempt >= MANUAL_REFRESH_MIN_INTERVAL_MS;
+  }
+  if (failedAt !== undefined && (fetchedAt === undefined || failedAt > fetchedAt)) {
+    return now - failedAt >= RETRY_AFTER_FAILURE_MS;
+  }
+  return fetchedAt !== undefined && now - fetchedAt >= REFRESH_INTERVAL_MS;
+}
