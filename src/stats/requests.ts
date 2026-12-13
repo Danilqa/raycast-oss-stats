@@ -70,12 +70,18 @@ export async function fetchGitHubRepo(
   if (response.status === 304) {
     return { modified: false };
   }
-  if (response.status === 403 || response.status === 429) {
+  if (response.status === 429) {
+    throw new RateLimitedError(
+      "GitHub rate limit reached",
+      gitHubRetryAt(response) ?? Date.now() + RATE_LIMIT_FALLBACK_MS,
+    );
+  }
+  if (response.status === 403) {
     const retryAt = gitHubRetryAt(response);
     if (retryAt !== undefined) {
       throw new RateLimitedError("GitHub rate limit reached", retryAt);
     }
-    throw new RequestError(`GitHub answered ${response.status}`);
+    throw new RequestError("GitHub answered 403");
   }
   ensureOk(response, "GitHub", `No GitHub repository ${repo.owner}/${repo.repo}`);
   const body = await readJson(response, "GitHub", signal);

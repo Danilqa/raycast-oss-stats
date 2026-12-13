@@ -249,6 +249,31 @@ describe("fetchGitHubRepo", () => {
     expect((error as RateLimitedError).retryAt).toBe(NOW + 60_000);
   });
 
+  it("maps a bare 429 to RateLimitedError one hour from now", async () => {
+    respond(429, { message: "Too Many Requests" });
+
+    const error = await fetchGitHubRepo(REPO, {}).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RateLimitedError);
+    expect((error as RateLimitedError).retryAt).toBe(NOW + HOUR);
+  });
+
+  it("maps 429 with Retry-After as an HTTP date to RateLimitedError at that date", async () => {
+    const retryAt = NOW + 30 * 60 * 1000;
+    respond(429, { message: "secondary rate limit" }, { "Retry-After": new Date(retryAt).toUTCString() });
+
+    const error = await fetchGitHubRepo(REPO, {}).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RateLimitedError);
+    expect((error as RateLimitedError).retryAt).toBe(retryAt);
+  });
+
+  it("maps 429 with no remaining requests to RateLimitedError at the reset time", async () => {
+    const reset = Math.floor(NOW / 1000) + 900;
+    respond(429, { message: "rate limit" }, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": `${reset}` });
+
+    const error = await fetchGitHubRepo(REPO, {}).catch((e: unknown) => e);
+    expect((error as RateLimitedError).retryAt).toBe(reset * 1000);
+  });
+
   it("maps 403 that is not a rate limit to RequestError", async () => {
     respond(403, { message: "Forbidden" }, { "x-ratelimit-remaining": "42" });
 
@@ -287,6 +312,14 @@ describe("fetchUnghStars", () => {
 
     await expect(fetchUnghStars(REPO)).rejects.toThrow(new RequestError("ungh.cc answered 502"));
   });
+
+  it("maps 429 to RateLimitedError", async () => {
+    respond(429, "Too Many Requests");
+
+    const error = await fetchUnghStars(REPO).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RateLimitedError);
+    expect((error as RateLimitedError).retryAt).toBe(NOW + HOUR);
+  });
 });
 
 describe("fetchRepoPackageJson", () => {
@@ -319,5 +352,13 @@ describe("fetchRepoPackageJson", () => {
     respond(503, "busy");
 
     await expect(fetchRepoPackageJson(REPO)).rejects.toThrow(new RequestError("GitHub answered 503"));
+  });
+
+  it("maps 429 to RateLimitedError", async () => {
+    respond(429, "Too Many Requests", { "Retry-After": "300" });
+
+    const error = await fetchRepoPackageJson(REPO).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RateLimitedError);
+    expect((error as RateLimitedError).retryAt).toBe(NOW + 300_000);
   });
 });
