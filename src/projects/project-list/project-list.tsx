@@ -126,8 +126,6 @@ export function ProjectList() {
               {addProjectAction}
               {index > 0 && (
                 <Action
-                  // The rule reads "Up" as a preposition; here it pairs with "Move Down".
-                  // eslint-disable-next-line @raycast/prefer-title-case
                   title="Move Up"
                   icon={Icon.ArrowUp}
                   shortcut={{ modifiers: ["cmd", "opt"], key: "arrowUp" }}

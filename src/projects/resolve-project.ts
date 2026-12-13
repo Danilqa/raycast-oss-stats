@@ -18,7 +18,7 @@ async function fetchManifest(name: string, signal: AbortSignal | undefined) {
     return await fetchLatestManifest(name, signal);
   } catch (error) {
     if (error instanceof NotFoundError) {
-      throw new Error(`No npm package named "${name}"`);
+      throw new Error(`No npm package named "${name}"`, { cause: error });
     }
     throw error;
   }

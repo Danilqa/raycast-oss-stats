@@ -3,7 +3,7 @@ import { totalDownloads } from "./downloads";
 import { formatCount, formatExactCount, formatTimestamp } from "./format";
 import { FetchFailure, ProjectStats, StatsStore } from "./types";
 
-export type Metric = { text: string; tooltip: string };
+type Metric = { text: string; tooltip: string };
 export type ProjectRow = {
   project: Project;
   /**
