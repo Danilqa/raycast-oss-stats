@@ -2,4 +2,6 @@
 
 ## [Initial Version] - {PR_MERGE_DATE}
 
-- Add the **Project Stats** widget and the **Add Project** and **Manage Projects** commands to track GitHub stars and npm downloads for your open-source projects.
+- Track GitHub stars and all-time npm downloads for up to 12 open-source projects.
+- **Add Project** adds an npm package or a GitHub repository; **Manage Projects** lists, refreshes, reorders and removes them.
+- The **Project Stats** widget shows each project's stars and downloads at the top of Root Search.
