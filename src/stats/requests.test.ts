@@ -242,3 +242,32 @@ describe("fetchUnghStars", () => {
     expect(error).toHaveProperty("retryAt", NOW + HOUR_MS);
   });
 });
+
+describe("the caller's signal", () => {
+  it("reaches the request of fetchDownloads", async () => {
+    const controller = new AbortController();
+    respond(200, { downloads: 1, start: "2023-01-01", end: "2023-12-31", package: "x" });
+
+    await fetchDownloads("x", "2023-01-01", "2023-12-31", controller.signal);
+    controller.abort();
+    expect(requestedInit().signal?.aborted).toBe(true);
+  });
+
+  it("reaches the request of fetchGitHubRepo", async () => {
+    const controller = new AbortController();
+    respond(200, { stargazers_count: 207 });
+
+    await fetchGitHubRepo(REPO, {}, controller.signal);
+    controller.abort();
+    expect(requestedInit().signal?.aborted).toBe(true);
+  });
+
+  it("reaches the request of fetchUnghStars", async () => {
+    const controller = new AbortController();
+    respond(200, { repo: { stars: 207 } });
+
+    await fetchUnghStars(REPO, controller.signal);
+    controller.abort();
+    expect(requestedInit().signal?.aborted).toBe(true);
+  });
+});

@@ -6,7 +6,7 @@ import { fetchLatestManifest, fetchRepoPackageJson } from "./requests";
 const NOW = Date.UTC(2026, 11, 13, 12, 0, 0);
 const REPO = { owner: "Danilqa", repo: "node-file-router" };
 
-const { fetchMock, respond, requestedUrl } = makeFetchMock();
+const { fetchMock, respond, requestedUrl, requestedInit } = makeFetchMock();
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -88,5 +88,25 @@ describe("fetchRepoPackageJson", () => {
     const error = await fetchRepoPackageJson(REPO).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RateLimitedError);
     expect(error).toHaveProperty("retryAt", NOW + 300_000);
+  });
+});
+
+describe("the caller's signal", () => {
+  it("reaches the request of fetchLatestManifest", async () => {
+    const controller = new AbortController();
+    respond(200, { name: "node-file-router" });
+
+    await fetchLatestManifest("node-file-router", controller.signal);
+    controller.abort();
+    expect(requestedInit().signal?.aborted).toBe(true);
+  });
+
+  it("reaches the request of fetchRepoPackageJson", async () => {
+    const controller = new AbortController();
+    respond(200, { name: "node-file-router" });
+
+    await fetchRepoPackageJson(REPO, controller.signal);
+    controller.abort();
+    expect(requestedInit().signal?.aborted).toBe(true);
   });
 });
