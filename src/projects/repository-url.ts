@@ -3,6 +3,7 @@ import { GitHubRepo } from "./types";
 const URL_PROTOCOLS = new Set(["https:", "http:", "git:", "ssh:"]);
 const GITHUB_HOSTS = new Set(["github.com", "www.github.com"]);
 const SCP_LIKE = /^[\w.-]+@(?:www\.)?github\.com:([^/].*)$/i;
+const SSH_SCHEME = /^(?:git\+)?ssh:\/\//i;
 const OWNER = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const REPO = /^[A-Za-z0-9._-]+$/;
 
@@ -21,14 +22,19 @@ function parseGitHubReference(reference: string): GitHubRepo | undefined {
   if (reference.startsWith("github:")) {
     return fromPath(withoutFragment(reference.slice("github:".length)), { exact: true });
   }
-  const scpLike = SCP_LIKE.exec(reference);
-  if (scpLike) {
-    return fromPath(withoutFragment(scpLike[1]), { exact: false });
+  if (SCP_LIKE.test(reference)) {
+    return fromScpLike(reference);
   }
   if (reference.includes("://")) {
-    return fromUrl(reference.replace(/^git\+/, ""));
+    // Older packages write `ssh://git@github.com:owner/repo`, which URL reads as a host with a bad port.
+    return fromUrl(reference.replace(/^git\+/, "")) ?? fromScpLike(reference.replace(SSH_SCHEME, ""));
   }
   return fromPath(withoutFragment(reference), { exact: true });
+}
+
+function fromScpLike(text: string): GitHubRepo | undefined {
+  const match = SCP_LIKE.exec(text);
+  return match ? fromPath(withoutFragment(match[1]), { exact: false }) : undefined;
 }
 
 function fromUrl(text: string): GitHubRepo | undefined {
