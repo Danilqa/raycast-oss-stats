@@ -1,12 +1,13 @@
 import { LocalStorage } from "@raycast/api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Project } from "../projects/types";
+import type { Project } from "../projects/types";
 import { refreshDownloads } from "./downloads";
+import type * as DownloadsModule from "./downloads";
 import { REFRESH_INTERVAL_MS, REQUEST_BUDGET_MS } from "./refresh-policy";
 import { refreshProjectStats, refreshStats } from "./refresh-stats";
 import { NotFoundError, RateLimitedError, RequestError } from "./requests";
 import { refreshStars } from "./stars";
-import { DownloadsSnapshot, ProjectStats, StarsSnapshot, StatsStore } from "./types";
+import type { DownloadsSnapshot, ProjectStats, StarsSnapshot, StatsStore } from "./types";
 
 const items = vi.hoisted(() => new Map<string, string>());
 
@@ -25,7 +26,7 @@ vi.mock("@raycast/api", () => ({
 vi.mock("./stars", () => ({ refreshStars: vi.fn() }));
 
 vi.mock("./downloads", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./downloads")>()),
+  ...(await importOriginal<typeof DownloadsModule>()),
   refreshDownloads: vi.fn(),
 }));
 

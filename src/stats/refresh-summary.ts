@@ -1,6 +1,10 @@
 export const REFRESH_FAILED_TITLE = "Could not refresh stats";
 
-export type RefreshSummary = { failed: boolean; title: string; message?: string };
+export interface RefreshSummary {
+  failed: boolean;
+  title: string;
+  message?: string;
+}
 
 /** What a finished manual refresh tells the user, shared by Manage Projects and the widget. */
 export function summarizeRefresh(result: { attempted: number; staleRows: number }): RefreshSummary {

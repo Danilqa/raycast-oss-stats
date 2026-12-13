@@ -8,10 +8,12 @@ import {
   NotFoundError,
   RateLimitedError,
 } from "../stats/requests";
-import { StatsStore } from "../stats/types";
+import type * as RequestsModule from "../stats/requests";
+import type { StatsStore } from "../stats/types";
 import { addTrackedProject } from "./add-tracked-project";
 import { DuplicateProjectError, ProjectLimitError } from "./storage";
-import { MAX_PROJECTS, Project } from "./types";
+import type { Project } from "./types";
+import { MAX_PROJECTS } from "./types";
 
 const items = vi.hoisted(() => new Map<string, string>());
 const failingKeys = vi.hoisted(() => new Set<string>());
@@ -29,7 +31,7 @@ vi.mock("@raycast/api", () => ({
 }));
 
 vi.mock("../stats/requests", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../stats/requests")>()),
+  ...(await importOriginal<typeof RequestsModule>()),
   fetchDownloads: vi.fn(),
   fetchGitHubRepo: vi.fn(),
   fetchLatestManifest: vi.fn(),

@@ -1,23 +1,27 @@
 import { loadProjects } from "../projects/storage";
-import { Project } from "../projects/types";
+import type { Project } from "../projects/types";
 import { refreshDownloads } from "./downloads";
-import { isDue, RefreshMode, REQUEST_BUDGET_MS } from "./refresh-policy";
+import type { RefreshMode } from "./refresh-policy";
+import { isDue, REQUEST_BUDGET_MS } from "./refresh-policy";
 import { NotFoundError, RateLimitedError, RequestError } from "./requests";
 import { refreshStars } from "./stars";
 import { loadStatsStore, saveStatsStore } from "./storage";
-import { BlockedUntil, FetchFailure, ProjectStats, StatsStore } from "./types";
+import type { BlockedUntil, FetchFailure, ProjectStats, StatsStore } from "./types";
 
-export type RefreshContext = {
+export interface RefreshContext {
   now: number;
   mode: RefreshMode;
   token?: string;
   blockedUntil: BlockedUntil;
   /** Epoch ms after which no new fetch starts and a fetch still running is stopped; read against the real clock. */
   deadline: number;
-};
+}
 
 /** The fields of one metric this attempt changed; an `undefined` value removes the field. */
-type MetricAttempt = { changes: ProjectStats; rateLimited: boolean };
+interface MetricAttempt {
+  changes: ProjectStats;
+  rateLimited: boolean;
+}
 
 // The caller cancelled a fetch that was under way; the metric stays as it was so the next run finds it still due.
 const CANCELLED: MetricAttempt = { changes: {}, rateLimited: false };
@@ -29,7 +33,10 @@ const TOO_LONG = "Took too long";
  * a cancelled fetch stays due, while one stopped at the deadline is a failure, so a slow network is not retried
  * on every poll.
  */
-type RunSignals = { caller: AbortSignal | undefined; requests: AbortSignal };
+interface RunSignals {
+  caller: AbortSignal | undefined;
+  requests: AbortSignal;
+}
 
 type MetricRefresher = (
   project: Project,

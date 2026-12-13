@@ -29,6 +29,8 @@ export default defineConfig(
         "error",
         { "ts-check": false, "ts-expect-error": true, "ts-ignore": true, "ts-nocheck": true },
       ],
+      "@typescript-eslint/consistent-type-definitions": ["error", "interface"],
+      "@typescript-eslint/consistent-type-imports": ["error", { fixStyle: "separate-type-imports" }],
       "@typescript-eslint/naming-convention": [
         "error",
         { selector: "typeLike", format: ["PascalCase"] },

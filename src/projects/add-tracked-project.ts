@@ -1,13 +1,18 @@
 import { ADD_PROJECT_BUDGET_MS } from "../stats/refresh-policy";
-import { RefreshContext, refreshProjectStats } from "../stats/refresh-stats";
+import type { RefreshContext } from "../stats/refresh-stats";
+import { refreshProjectStats } from "../stats/refresh-stats";
 import { loadStatsStore, saveProjectStats } from "../stats/storage";
-import { BlockedUntil, ProjectStats } from "../stats/types";
-import { ProjectInput } from "./project-input";
+import type { BlockedUntil, ProjectStats } from "../stats/types";
+import type { ProjectInput } from "./project-input";
 import { resolveProject } from "./resolve-project";
-import { addProject, ensureCanAdd, ProjectIdentity } from "./storage";
-import { Project } from "./types";
+import type { ProjectIdentity } from "./storage";
+import { addProject, ensureCanAdd } from "./storage";
+import type { Project } from "./types";
 
-export type AddedProject = { project: Project; stats: ProjectStats };
+export interface AddedProject {
+  project: Project;
+  stats: ProjectStats;
+}
 
 /**
  * Resolves the project, fetches its stats once and stores both; undefined when cancelled meanwhile.

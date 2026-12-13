@@ -1,20 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadProjects } from "../projects/storage";
-import { Project } from "../projects/types";
+import type { Project } from "../projects/types";
 import { readGitHubToken } from "./github-token";
-import { ProjectRow, toProjectRows } from "./project-rows";
-import { RefreshMode } from "./refresh-policy";
+import type { ProjectRow } from "./project-rows";
+import { toProjectRows } from "./project-rows";
+import type { RefreshMode } from "./refresh-policy";
 import { refreshStats } from "./refresh-stats";
 import { loadStatsStore } from "./storage";
 
-type RefreshResult = {
+interface RefreshResult {
   /** How many metric fetches the refresh started; 0 when everything was refreshed too recently. */
   attempted: number;
   /** How many rows have a stale note after it. */
   staleRows: number;
-};
+}
 type RunResult = RefreshResult & { error?: Error };
-type QueuedRun = { mode: RefreshMode; result: Promise<RunResult> };
+interface QueuedRun {
+  mode: RefreshMode;
+  result: Promise<RunResult>;
+}
 
 /**
  * The tracked projects as rows, refreshed through the refresh policy on mount, on `refresh` and on every poll;

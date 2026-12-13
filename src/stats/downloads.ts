@@ -1,5 +1,5 @@
 import { fetchDownloads } from "./requests";
-import { DownloadsSnapshot, YearDownloads } from "./types";
+import type { DownloadsSnapshot, YearDownloads } from "./types";
 
 /** The first day npm has download counts for; earlier ranges answer 400. */
 export const NPM_STATS_START = "2015-01-10";

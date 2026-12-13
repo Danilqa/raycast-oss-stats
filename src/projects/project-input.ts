@@ -1,5 +1,5 @@
 import { parseGitHubRepository } from "./repository-url";
-import { GitHubRepo } from "./types";
+import type { GitHubRepo } from "./types";
 
 export type ProjectInput = { kind: "npm"; name: string } | { kind: "github"; repo: GitHubRepo };
 

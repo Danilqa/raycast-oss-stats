@@ -1,7 +1,7 @@
 import { LocalStorage } from "@raycast/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadStatsStore, removeProjectStats, saveProjectStats, saveStatsStore } from "./storage";
-import { ProjectStats, StatsStore } from "./types";
+import type { ProjectStats, StatsStore } from "./types";
 
 const items = vi.hoisted(() => new Map<string, string>());
 

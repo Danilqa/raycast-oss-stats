@@ -1,10 +1,16 @@
 import { LocalStorage } from "@raycast/api";
-import { GitHubRepo, isSameRepo, MAX_PROJECTS, Project } from "./types";
+import type { GitHubRepo, Project } from "./types";
+import { isSameRepo, MAX_PROJECTS } from "./types";
 
 const PROJECTS_KEY = "projects:v1";
 
 /** What is known of a project to add: from the typed input alone, or the resolved project. */
-export type ProjectIdentity = { id?: string; name: string; npmPackage?: string; github?: GitHubRepo };
+export interface ProjectIdentity {
+  id?: string;
+  name: string;
+  npmPackage?: string;
+  github?: GitHubRepo;
+}
 
 export class DuplicateProjectError extends Error {
   constructor(project: Pick<Project, "name">) {

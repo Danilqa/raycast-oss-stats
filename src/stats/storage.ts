@@ -1,5 +1,5 @@
 import { LocalStorage } from "@raycast/api";
-import { BlockedUntil, ProjectStats, StatsStore } from "./types";
+import type { BlockedUntil, ProjectStats, StatsStore } from "./types";
 
 const STATS_KEY = "stats:v1";
 

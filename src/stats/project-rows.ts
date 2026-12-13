@@ -1,10 +1,13 @@
-import { Project } from "../projects/types";
+import type { Project } from "../projects/types";
 import { totalDownloads } from "./downloads";
 import { formatCount, formatExactCount, formatTimestamp } from "./format";
-import { FetchFailure, ProjectStats, StatsStore } from "./types";
+import type { FetchFailure, ProjectStats, StatsStore } from "./types";
 
-type Metric = { text: string; tooltip: string };
-export type ProjectRow = {
+interface Metric {
+  text: string;
+  tooltip: string;
+}
+export interface ProjectRow {
   project: Project;
   /**
    * The widget's title: the package name without its scope, else the project name; the full project name
@@ -17,7 +20,7 @@ export type ProjectRow = {
   staleNote?: string;
   repoUrl?: string;
   npmUrl?: string;
-};
+}
 
 const NOT_LOADED: Metric = { text: "—", tooltip: "Not loaded yet" };
 

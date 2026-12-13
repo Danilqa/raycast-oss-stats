@@ -1,6 +1,6 @@
-import { GitHubRepo } from "../projects/types";
+import type { GitHubRepo } from "../projects/types";
 import { fetchGitHubRepo, fetchUnghStars, RateLimitedError, RequestError } from "./requests";
-import { BlockedUntil, StarsSnapshot } from "./types";
+import type { BlockedUntil, StarsSnapshot } from "./types";
 
 /**
  * Reads the star count from api.github.com, or from ungh.cc while GitHub is rate limiting an anonymous user.

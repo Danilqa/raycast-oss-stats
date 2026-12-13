@@ -7,10 +7,11 @@ import {
   NotFoundError,
   RequestError,
 } from "../stats/requests";
+import type * as RequestsModule from "../stats/requests";
 import { resolveProject } from "./resolve-project";
 
 vi.mock("../stats/requests", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../stats/requests")>()),
+  ...(await importOriginal<typeof RequestsModule>()),
   fetchLatestManifest: vi.fn(),
   fetchRepoPackageJson: vi.fn(),
   fetchGitHubRepo: vi.fn(),

@@ -1,5 +1,8 @@
-export type GitHubRepo = { owner: string; repo: string };
-export type Project = {
+export interface GitHubRepo {
+  owner: string;
+  repo: string;
+}
+export interface Project {
   /** "npm:<package>" when the project has an npm package, else "github:<owner>/<repo>"; lower-cased. */
   id: string;
   /** Shown in the UI: the npm package name, else the repository name. */
@@ -7,7 +10,7 @@ export type Project = {
   npmPackage?: string;
   github?: GitHubRepo;
   addedAt: number;
-};
+}
 
 export const MAX_PROJECTS = 12;
 

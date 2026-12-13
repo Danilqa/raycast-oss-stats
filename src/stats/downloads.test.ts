@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { NPM_STATS_START, refreshDownloads, totalDownloads } from "./downloads";
-import { fetchDownloads, RequestError } from "./requests";
-import { DownloadsSnapshot } from "./types";
+import type { fetchDownloads } from "./requests";
+import { RequestError } from "./requests";
+import type { DownloadsSnapshot } from "./types";
 
 const REFERENCE: Record<string, number> = { "2023": 549, "2024": 8572, "2025": 5502, "2026": 75465, "2027": 40 };
 

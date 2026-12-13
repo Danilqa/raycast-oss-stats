@@ -1,7 +1,8 @@
 import { fetchLatestManifest, fetchRepoPackageJson, NotFoundError } from "../stats/requests";
-import { ProjectInput } from "./project-input";
+import type { ProjectInput } from "./project-input";
 import { parseGitHubRepository } from "./repository-url";
-import { GitHubRepo, isSameRepo, Project, projectId } from "./types";
+import type { GitHubRepo, Project } from "./types";
+import { isSameRepo, projectId } from "./types";
 
 /** Turns what the user typed into a project, without calling api.github.com, so adding spends none of its limit. */
 export async function resolveProject(input: ProjectInput, signal?: AbortSignal): Promise<Project> {

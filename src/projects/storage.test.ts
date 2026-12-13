@@ -9,7 +9,8 @@ import {
   ProjectLimitError,
   removeProject,
 } from "./storage";
-import { MAX_PROJECTS, Project } from "./types";
+import type { Project } from "./types";
+import { MAX_PROJECTS } from "./types";
 
 const items = vi.hoisted(() => new Map<string, string>());
 

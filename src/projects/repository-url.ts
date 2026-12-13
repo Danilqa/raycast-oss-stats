@@ -1,4 +1,4 @@
-import { GitHubRepo } from "./types";
+import type { GitHubRepo } from "./types";
 
 const URL_PROTOCOLS = new Set(["https:", "http:", "git:", "ssh:"]);
 const GITHUB_HOSTS = new Set(["github.com", "www.github.com"]);

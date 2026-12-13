@@ -15,7 +15,7 @@ import { showFailureToast } from "@raycast/utils";
 import { useEffect } from "react";
 import { ProjectLinkActions } from "../../stats/project-link-actions";
 import { projectRowAccessories } from "../../stats/project-row-accessories";
-import { ProjectRow } from "../../stats/project-rows";
+import type { ProjectRow } from "../../stats/project-rows";
 import { REFRESH_FAILED_TITLE, summarizeRefresh } from "../../stats/refresh-summary";
 import { removeProjectStats } from "../../stats/storage";
 import { useProjectStats } from "../../stats/use-project-stats";

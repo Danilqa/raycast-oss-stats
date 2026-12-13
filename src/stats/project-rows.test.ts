@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { Project } from "../projects/types";
+import type { Project } from "../projects/types";
 import { formatTimestamp } from "./format";
 import { toProjectRows, toStatsSummary } from "./project-rows";
-import { DownloadsSnapshot, ProjectStats, StarsSnapshot, StatsStore } from "./types";
+import type { DownloadsSnapshot, ProjectStats, StarsSnapshot, StatsStore } from "./types";
 
 const NOW = Date.UTC(2026, 11, 13, 12, 0);
 const EARLIER = NOW - 12 * 60 * 60 * 1000;

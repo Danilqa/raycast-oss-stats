@@ -1,4 +1,4 @@
-import { GitHubRepo } from "../projects/types";
+import type { GitHubRepo } from "../projects/types";
 
 const TIMEOUT_MS = 8_000;
 const RATE_LIMIT_FALLBACK_MS = 60 * 60 * 1000;

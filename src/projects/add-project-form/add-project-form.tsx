@@ -4,7 +4,7 @@ import { readGitHubToken } from "../../stats/github-token";
 import { toStatsSummary } from "../../stats/project-rows";
 import { addTrackedProject } from "../add-tracked-project";
 import { parseProjectInput } from "../project-input";
-import { Project } from "../types";
+import type { Project } from "../types";
 
 const INVALID_INPUT = "Enter an npm package name, a GitHub URL or owner/repo";
 const ACCEPTED_FORMS = [
