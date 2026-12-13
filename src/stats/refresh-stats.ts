@@ -59,7 +59,7 @@ export async function refreshStats(projects: Project[], options: RefreshOptions)
   const attempted = starsChanges.size + downloadsChanges.size;
   if (attempted === 0) return { store: { ...loaded, blockedUntil: initialBlocks }, attempted };
 
-  // Another entry point may have saved meanwhile: merge into the store and the list as they are now.
+  // Another entry point may have saved meanwhile, so merge into the latest store and list.
   const [latest, storedProjects] = await Promise.all([loadStatsStore(), loadProjects()]);
   const store: StatsStore = { projects: {}, blockedUntil: activeBlocks(latest.blockedUntil, now) };
   for (const host of ["github", "npm"] as const) {

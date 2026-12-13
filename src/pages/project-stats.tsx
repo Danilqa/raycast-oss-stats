@@ -8,7 +8,7 @@ import { WIDGET_POLL_INTERVAL_MS } from "../stats/refresh-policy";
 import { REFRESH_FAILED_TITLE, summarizeRefresh } from "../stats/refresh-summary";
 import type { RefreshResult } from "../stats/types";
 
-// Raycast stops a widget whose action runs past about 30 s, so the action stops waiting and lets the run carry on.
+// Raycast stops a widget action after about 30 s, so stop waiting earlier and let the run go on.
 const REFRESH_ACTION_WAIT_MS = 25_000;
 
 export function ProjectStatsPage() {

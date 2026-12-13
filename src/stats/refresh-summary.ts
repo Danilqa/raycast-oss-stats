@@ -9,7 +9,6 @@ export interface RefreshSummary {
 }
 
 export function summarizeRefresh(result: RefreshResult): RefreshSummary {
-  // Checked first: a refresh that fetched nothing because a host is blocked or just failed is not up to date.
   if (result.staleRows > 0) {
     return {
       isFailure: true,

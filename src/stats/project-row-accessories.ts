@@ -2,7 +2,6 @@ import type { Color, Image } from "@raycast/api";
 import { Icon } from "@raycast/api";
 import type { ProjectRow } from "./project-rows";
 
-// Fits both List.Item.Accessory and Widget.Accessory.
 export interface ProjectRowAccessory {
   icon: Image.ImageLike;
   text?: string;

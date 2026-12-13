@@ -7,7 +7,6 @@ import { refreshStars } from "./stars";
 const PACKAGE = "node-file-router";
 const REPO = { owner: "Danilqa", repo: "node-file-router" };
 
-// Hits the real services (about 15 requests): run once with `LIVE=1 npx vitest run src/stats/live.test.ts`.
 describe.skipIf(!process.env["LIVE"])("live services", () => {
   it("sums all-time npm downloads", { timeout: 120_000 }, async () => {
     const snapshot = await refreshDownloads(PACKAGE, undefined, Date.now());

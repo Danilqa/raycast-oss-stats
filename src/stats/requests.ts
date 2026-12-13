@@ -33,7 +33,7 @@ export async function fetchDownloads(pkg: string, start: string, end: string, si
   if (!checkIsRecord(body)) throw unreadable("npm");
   const { downloads, start: returnedStart } = body;
   if (typeof downloads !== "number") throw unreadable("npm");
-  // npm silently shortens ranges longer than 18 months; a moved start would undercount.
+  // npm silently shortens ranges over 18 months by moving the start.
   if (returnedStart !== start) {
     throw new RequestError(`npm returned downloads from ${String(returnedStart)} instead of ${start}`);
   }

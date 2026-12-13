@@ -185,7 +185,6 @@ describe("addTrackedProject", () => {
   it("gives the first load up to a minute instead of the 20 second refresh budget", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     vi.setSystemTime(NOW);
-    // 12 yearly requests of 4.5 s each: 54 s in all.
     requests.downloads.mockImplementation(
       (_, __, ___, signal) =>
         new Promise((resolve, reject) => {

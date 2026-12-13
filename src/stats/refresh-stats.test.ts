@@ -65,7 +65,6 @@ function context(overrides: Partial<Parameters<typeof refreshProjectStats>[2]> =
   return { now: NOW, mode: "auto" as const, blockedUntil: {}, deadline: NOW + REQUEST_BUDGET_MS, ...overrides };
 }
 
-// A fetch that never answers on its own and fails as fetch does once its signal aborts.
 function hangUntilAborted(signal: AbortSignal | undefined): Promise<never> {
   return new Promise((_, reject) => {
     signal?.addEventListener("abort", () => reject(toError(signal.reason)));

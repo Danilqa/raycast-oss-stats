@@ -28,7 +28,7 @@ export function AddProjectPage({ onAdded }: AddProjectPageProps) {
   const lifetime = useRef<AbortSignal | undefined>(undefined);
 
   useEffect(() => {
-    // Leaving the form cancels the lookup, so a form pushed from Manage Projects cannot pop that list later.
+    // Leaving cancels the lookup, so a late result cannot pop Manage Projects.
     const controller = new AbortController();
     lifetime.current = controller.signal;
     return () => controller.abort();

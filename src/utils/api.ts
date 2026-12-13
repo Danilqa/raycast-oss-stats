@@ -65,7 +65,6 @@ export function ensureOk(response: Response, host: string, notFoundMessage: stri
   if (!response.ok) throw new RequestError(`${host} answered ${response.status}`);
 }
 
-// Retry-After is a number of seconds or an HTTP date.
 export function retryAfter(response: Response): number | undefined {
   const value = response.headers.get("retry-after");
   if (value === null || value.trim() === "") return undefined;
@@ -80,6 +79,6 @@ export function unreadable(host: string): RequestError {
 }
 
 function noResponse(host: string, signal: AbortSignal | undefined): unknown {
-  // A cancellation by the caller is not a failed request; let it surface as the caller's own abort.
+  // Pass the caller's abort through, so a cancelled fetch is not counted as a failure.
   return signal?.aborted ? signal.reason : new RequestError(`${host} did not respond`);
 }

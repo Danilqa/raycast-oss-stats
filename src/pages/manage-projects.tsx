@@ -71,7 +71,7 @@ export function ManageProjectsPage() {
     try {
       await removeProjectStats(row.project.id);
     } catch {
-      // The project is gone, which is what counts; the next refresh prunes its stats.
+      // The next refresh prunes its stats.
     }
     reload();
     await showToast({ style: Toast.Style.Success, title: `Removed ${row.project.name}` });

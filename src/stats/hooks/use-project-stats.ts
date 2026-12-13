@@ -36,11 +36,11 @@ interface ProjectStatsState {
   reload: () => void;
 }
 
-// Shows no toast itself: a widget may only show one from an action.
+// No toasts here: a widget may show one only from an action.
 export function useProjectStats(options: ProjectStatsOptions = {}): ProjectStatsState {
   const { pollIntervalMs } = options;
   const [rows, setRows] = useState<ProjectRow[]>([]);
-  // A widget's background run ends at its first render with isLoading false, so start loading.
+  // A widget's background run ends at the first render where isLoading is false.
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error>();
   const lifetime = useRef<AbortSignal | undefined>(undefined);
@@ -49,7 +49,6 @@ export function useProjectStats(options: ProjectStatsOptions = {}): ProjectStats
   const readsStarted = useRef(0);
   const latestReadShown = useRef(0);
 
-  // A read that finishes after a later one is not shown.
   const show = useCallback(async (signal: AbortSignal): Promise<ShownStats> => {
     const read = ++readsStarted.current;
     const [projects, store] = await Promise.all([loadProjects(), loadStatsStore()]);
@@ -73,7 +72,6 @@ export function useProjectStats(options: ProjectStatsOptions = {}): ProjectStats
       try {
         const { projects } = await show(signal);
         const { attempted } = await refreshStats(projects, { mode, token: readGitHubToken(), signal });
-        // Read the list again: a project added, moved or removed during the run must not reappear as it was.
         const { rows } = await show(signal);
         return { attempted, staleRows: rows.filter((row) => row.staleNote).length };
       } catch (caught) {
@@ -98,7 +96,6 @@ export function useProjectStats(options: ProjectStatsOptions = {}): ProjectStats
     [run],
   );
 
-  // Runs never overlap: a request during a run waits for it, and requests that pile up meanwhile share one run.
   const schedule = useCallback(
     (mode: RefreshMode): Promise<RunResult> => {
       const waiting = queued.current;
@@ -127,7 +124,6 @@ export function useProjectStats(options: ProjectStatsOptions = {}): ProjectStats
     void schedule("auto");
     const timer = pollIntervalMs ? setInterval(() => void schedule("auto"), pollIntervalMs) : undefined;
     return () => {
-      // A cancelled fetch is not recorded as a failure, so its metric stays due for the next run.
       controller.abort();
       clearInterval(timer);
     };
@@ -139,7 +135,6 @@ export function useProjectStats(options: ProjectStatsOptions = {}): ProjectStats
     return result;
   }, [schedule]);
 
-  // Does not wait for a run in progress: an add, move or remove shows at once, and needs no fetch.
   const reload = useCallback(() => {
     const signal = lifetime.current;
     if (!signal || signal.aborted) return;

@@ -18,7 +18,6 @@ export async function saveStatsStore(store: StatsStore): Promise<void> {
   await LocalStorage.setItem(STATS_KEY, JSON.stringify(store));
 }
 
-// Reads the store again, so what another entry point saved meanwhile is kept.
 export async function saveProjectStats(id: string, stats: ProjectStats, newBlocks: BlockChanges): Promise<void> {
   const store = await loadStatsStore();
   store.projects[id] = stats;

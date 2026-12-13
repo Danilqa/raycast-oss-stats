@@ -12,7 +12,7 @@ export interface RefreshContext {
   mode: RefreshMode;
   token?: string | undefined;
   blockedUntil: BlockedUntil;
-  // Read against the real clock, not now.
+  // Compared with Date.now(), not now.
   deadline: number;
 }
 
@@ -30,11 +30,10 @@ export type MetricRefresher = (
 
 export const TOO_LONG = "Took too long";
 
-// The caller cancelled a fetch that was under way; the metric stays as it was so the next run finds it still due.
 const CANCELLED: MetricAttempt = { changes: {}, isRateLimited: false };
 
 export const refreshProjectStars: MetricRefresher = async (project, previous, context, signals) => {
-  // With a token there is no fallback, so a blocked api.github.com leaves nothing to call.
+  // Without a token, a blocked GitHub falls back to ungh.cc.
   const isGitHubBlocked = context.token !== undefined && checkIsBlocked(context.blockedUntil.github, context.now);
   if (
     !project.github ||

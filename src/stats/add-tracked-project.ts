@@ -22,7 +22,7 @@ interface AddOptions {
 
 export async function addTrackedProject(input: ProjectInput, options: AddOptions): Promise<AddedProject | undefined> {
   const { token, signal } = options;
-  // Refuse a duplicate or a full list before any request that would be thrown away.
+  // Refuse a duplicate or a full list before any request is spent.
   await ensureCanAdd(identityOf(input));
   const candidate = await resolveProject(input, signal);
   await ensureCanAdd(candidate);
@@ -42,7 +42,7 @@ export async function addTrackedProject(input: ProjectInput, options: AddOptions
   try {
     await saveProjectStats(added.project.id, added.stats, newBlocks(blockedUntil, context.blockedUntil));
   } catch {
-    // The project is in the list, which is what counts; its missing stats are fetched on the next refresh.
+    // The project is saved; its stats load on the next refresh.
   }
   return added;
 }
@@ -58,7 +58,6 @@ function identityOf(input: ProjectInput): ProjectIdentity {
   }
 }
 
-// A package's manifest can name a repository that no longer exists.
 function withoutMissingRepository({ project, stats }: AddedProject): AddedProject {
   if (!project.github || !stats.starsFailure?.notFound) return { project, stats };
   const { owner, repo } = project.github;

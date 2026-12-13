@@ -16,7 +16,7 @@ export type ProjectInput = NpmInput | GitHubInput;
 const NPM_HOSTS = new Set(["npmjs.com", "www.npmjs.com"]);
 const NPM_PAGE_PATH = /^\/package\/((?:@[^/]+\/)?[^/]+)(?:\/v\/[^/]+)?\/?$/;
 const MAX_NPM_NAME_LENGTH = 214;
-// Case-insensitive because legacy packages such as JSONStream predate npm's lower-case rule.
+// Case-insensitive: legacy names such as JSONStream predate npm's lower-case rule.
 const NPM_NAME = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/i;
 
 export function parseProjectInput(text: string): ProjectInput | undefined {

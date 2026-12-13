@@ -1,7 +1,7 @@
 import { fetchDownloads } from "./requests";
 import type { DownloadsSnapshot, YearDownloads } from "./types";
 
-// npm has no download counts before this day and answers 400.
+// npm has no counts before this day and answers 400.
 export const NPM_STATS_START = "2015-01-10";
 
 const FIRST_YEAR = 2015;
@@ -10,7 +10,7 @@ export function totalDownloads(snapshot: DownloadsSnapshot): number {
   return Object.values(snapshot.years).reduce((sum, year) => sum + year.downloads, 0);
 }
 
-// One request per year: npm silently clamps ranges longer than 18 months.
+// One request per year: npm silently shortens ranges over 18 months.
 export async function refreshDownloads(
   pkg: string,
   previous: DownloadsSnapshot | undefined,
@@ -29,7 +29,7 @@ export async function refreshDownloads(
   return { years, fetchedAt: now };
 }
 
-// The last days of a year keep filling in for a while, so a year is settled only once fetched from 8 January on.
+// A year's last days keep filling in, so a year is final only once fetched from 8 January on.
 function checkIsFinal(year: number, fetchedAt: number): boolean {
   return fetchedAt >= Date.UTC(year + 1, 0, 8);
 }

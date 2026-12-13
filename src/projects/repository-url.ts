@@ -25,7 +25,7 @@ function parseGitHubReference(reference: string): GitHubRepo | undefined {
   }
   if (SCP_LIKE.test(reference)) return fromScpLike(reference);
   if (reference.includes("://")) {
-    // Older packages write `ssh://git@github.com:owner/repo`, which URL reads as a host with a bad port.
+    // Old packages write `ssh://git@github.com:owner/repo`, which URL reads as a bad port.
     return fromUrl(reference.replace(/^git\+/, "")) ?? fromScpLike(reference.replace(SSH_SCHEME, ""));
   }
   return fromPath(withoutFragment(reference), { exact: true });

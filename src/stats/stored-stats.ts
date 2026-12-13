@@ -52,7 +52,7 @@ function parseDownloads(value: unknown): DownloadsSnapshot | undefined {
   for (const [year, yearDownloads] of Object.entries(storedYears)) {
     const parsed = parseYearDownloads(yearDownloads);
     if (!parsed) {
-      // A total that silently leaves out a year would show too few downloads until the next refresh.
+      // A total without this year would undercount until the next refresh.
       return undefined;
     }
     years[year] = parsed;
