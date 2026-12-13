@@ -1,3 +1,4 @@
+import { loadProjects } from "../projects/storage";
 import { Project } from "../projects/types";
 import { refreshDownloads } from "./downloads";
 import { isDue, RefreshMode, REQUEST_BUDGET_MS } from "./refresh-policy";
@@ -17,6 +18,9 @@ export type RefreshContext = {
 
 /** The fields of one metric this attempt changed; an `undefined` value removes the field. */
 type MetricAttempt = { changes: ProjectStats; rateLimited: boolean };
+
+// The caller cancelled a fetch that was under way; the metric stays as it was so the next run finds it still due.
+const CANCELLED: MetricAttempt = { changes: {}, rateLimited: false };
 
 type MetricRefresher = (
   project: Project,
@@ -66,18 +70,20 @@ export async function refreshStats(
     return { store: { ...loaded, blockedUntil: initialBlocks }, attempted };
   }
 
-  // Another entry point may have saved while this run was fetching, so merge into what is stored now.
-  const latest = await loadStatsStore();
+  // Another entry point may have saved while this run was fetching, so merge into what is stored now
+  // and prune against the project list as it is now, not the one this run started with.
+  const [latest, storedProjects] = await Promise.all([loadStatsStore(), loadProjects()]);
   const store: StatsStore = { projects: {}, blockedUntil: activeBlocks(latest.blockedUntil, now) };
   for (const host of ["github", "npm"] as const) {
     if (context.blockedUntil[host] !== initialBlocks[host]) {
       store.blockedUntil[host] = context.blockedUntil[host];
     }
   }
-  for (const project of projects) {
-    const changes = [starsChanges.get(project.id), downloadsChanges.get(project.id)];
-    if (latest.projects[project.id] || changes.some(Boolean)) {
-      store.projects[project.id] = applyChanges(latest.projects[project.id], changes);
+  for (const { id } of storedProjects) {
+    const changes = [starsChanges.get(id), downloadsChanges.get(id)];
+    const stats = applyChanges(latest.projects[id], changes);
+    if (latest.projects[id] || Object.keys(stats).length > 0) {
+      store.projects[id] = stats;
     }
   }
   await saveStatsStore(store);
@@ -121,6 +127,9 @@ const refreshProjectStars: MetricRefresher = async (project, previous, context, 
     const stars = await refreshStars(project.github, previous?.stars, context, signal);
     return { changes: { stars, starsFailure: undefined }, rateLimited: false };
   } catch (error) {
+    if (signal?.aborted) {
+      return CANCELLED;
+    }
     return {
       changes: { starsFailure: toFailure(error, "Could not refresh stars", context.now) },
       rateLimited: error instanceof RateLimitedError,
@@ -145,6 +154,9 @@ const refreshProjectDownloads: MetricRefresher = async (project, previous, conte
     const downloads = await refreshDownloads(project.npmPackage, previous?.downloads, context.now, undefined, signal);
     return { changes: { downloads, downloadsFailure: undefined }, rateLimited: false };
   } catch (error) {
+    if (signal?.aborted) {
+      return CANCELLED;
+    }
     if (error instanceof RateLimitedError) {
       context.blockedUntil.npm = error.retryAt;
     }

@@ -60,6 +60,10 @@ function stored(store: Partial<StatsStore>) {
   items.set(KEY, JSON.stringify({ projects: {}, blockedUntil: {}, ...store }));
 }
 
+function storedProjects(projects: Project[]) {
+  items.set("projects:v1", JSON.stringify(projects));
+}
+
 function saved(): StatsStore {
   return JSON.parse(items.get(KEY) ?? "null");
 }
@@ -76,6 +80,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   items.clear();
+  storedProjects([A, B, C]);
   stars.mockReset();
   downloads.mockReset();
   stars.mockImplementation(async (_, __, ctx) => starsAt(ctx.now, 100));
@@ -259,7 +264,7 @@ describe("refreshStats", () => {
     expect(saved().projects[B.id]).toEqual({ downloads: downloadsAt(FRESH) });
   });
 
-  it("prunes the stats of removed projects", async () => {
+  it("prunes an entry whose project is in neither the list given nor storage", async () => {
     stored({ projects: { [A.id]: { stars: starsAt(STALE), downloads: downloadsAt(FRESH) }, "npm:gone": fresh() } });
 
     const result = await refreshStats([A], { mode: "auto" });
@@ -345,7 +350,80 @@ describe("refreshStats", () => {
     expect(stars).toHaveBeenCalledTimes(1);
     expect(stars.mock.calls[0][3]).toBe(controller.signal);
     expect(result.attempted).toBe(1);
-    expect(saved().projects[A.id].starsFailure).toEqual({ message: "Could not refresh stars", at: NOW });
+    expect(saved().projects[A.id]).toStrictEqual({ downloads: downloadsAt(FRESH) });
+  });
+
+  it("leaves a metric cancelled mid-fetch untouched and saves the metric that finished", async () => {
+    const controller = new AbortController();
+    const previousStars = {
+      stars: starsAt(STALE, 7),
+      starsFailure: { message: "GitHub answered 500", at: NOW - 2 * HOUR },
+    };
+    stored({ projects: { [A.id]: { ...previousStars, downloads: downloadsAt(STALE, 9) } } });
+    let downloadsDone = false;
+    downloads.mockImplementation(async (_, __, now) => {
+      downloadsDone = true;
+      return downloadsAt(now, 500);
+    });
+    stars.mockImplementation(async () => {
+      while (!downloadsDone) {
+        await Promise.resolve();
+      }
+      controller.abort();
+      throw controller.signal.reason;
+    });
+
+    const result = await refreshStats([A], { mode: "auto", signal: controller.signal });
+
+    expect(result.attempted).toBe(2);
+    expect(saved().projects[A.id]).toStrictEqual({ ...previousStars, downloads: downloadsAt(NOW, 500) });
+  });
+
+  it("records a timeout as a failure while the signal is not aborted", async () => {
+    const controller = new AbortController();
+    stored({ projects: { [A.id]: { stars: starsAt(STALE, 7), downloads: downloadsAt(FRESH) } } });
+    stars.mockRejectedValueOnce(new DOMException("The operation was aborted due to timeout", "TimeoutError"));
+
+    await refreshStats([A], { mode: "auto", signal: controller.signal });
+
+    expect(saved().projects[A.id]).toEqual({
+      stars: starsAt(STALE, 7),
+      starsFailure: { message: "Could not refresh stars", at: NOW },
+      downloads: downloadsAt(FRESH),
+    });
+  });
+
+  it("keeps the stats of a project added to storage during the run", async () => {
+    const D = project("d");
+    storedProjects([A]);
+    stored({ projects: { [A.id]: { stars: starsAt(STALE), downloads: downloadsAt(FRESH) } } });
+    stars.mockImplementation(async (_, __, ctx) => {
+      storedProjects([A, D]);
+      stored({ projects: { [A.id]: { stars: starsAt(STALE), downloads: downloadsAt(FRESH) }, [D.id]: fresh() } });
+      return starsAt(ctx.now, 100);
+    });
+
+    await refreshStats([A], { mode: "auto" });
+
+    expect(saved().projects).toEqual({
+      [A.id]: { stars: starsAt(NOW, 100), downloads: downloadsAt(FRESH) },
+      [D.id]: fresh(),
+    });
+  });
+
+  it("prunes a project removed from storage during the run even though it was in the list given", async () => {
+    storedProjects([A, B]);
+    stored({ projects: { [A.id]: { stars: starsAt(STALE) }, [B.id]: { stars: starsAt(STALE) } } });
+    stars.mockImplementation(async (repo, __, ctx) => {
+      storedProjects([A]);
+      return starsAt(ctx.now, repo.repo === "a" ? 1 : 2);
+    });
+
+    const result = await refreshStats([A, B], { mode: "auto" });
+
+    expect(stars).toHaveBeenCalledTimes(2);
+    expect(saved().projects).toEqual({ [A.id]: { stars: starsAt(NOW, 1), downloads: downloadsAt(NOW, 500) } });
+    expect(result.store).toEqual(saved());
   });
 });
 
