@@ -10,7 +10,7 @@ import type { BlockedUntil, DownloadsSnapshot, FetchFailure, ProjectStats, Stars
 export interface RefreshContext {
   now: number;
   mode: RefreshMode;
-  token?: string;
+  token?: string | undefined;
   blockedUntil: BlockedUntil;
   /** Epoch ms after which no new fetch starts and a fetch still running is stopped; read against the real clock. */
   deadline: number;

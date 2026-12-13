@@ -12,15 +12,15 @@ import {
 import { isRecord } from "../utils/json";
 
 interface GitHubRepoOptions {
-  token?: string;
-  etag?: string;
+  token?: string | undefined;
+  etag?: string | undefined;
 }
 
 interface ModifiedRepo {
   modified: true;
   stars: number;
   fullName: string;
-  etag?: string;
+  etag?: string | undefined;
 }
 
 interface UnmodifiedRepo {
@@ -31,14 +31,18 @@ export async function fetchDownloads(pkg: string, start: string, end: string, si
   const response = await get(`https://api.npmjs.org/downloads/point/${start}:${end}/${pkg}`, "npm", signal);
   ensureOk(response, "npm", `No npm package named "${pkg}"`);
   const body = await readJson(response, "npm", signal);
-  if (!isRecord(body) || typeof body.downloads !== "number") {
+  if (!isRecord(body)) {
+    throw unreadable("npm");
+  }
+  const { downloads, start: returnedStart } = body;
+  if (typeof downloads !== "number") {
     throw unreadable("npm");
   }
   // npm silently shortens ranges longer than 18 months; a moved start would undercount.
-  if (body.start !== start) {
-    throw new RequestError(`npm returned downloads from ${String(body.start)} instead of ${start}`);
+  if (returnedStart !== start) {
+    throw new RequestError(`npm returned downloads from ${String(returnedStart)} instead of ${start}`);
   }
-  return body.downloads;
+  return downloads;
 }
 
 export async function fetchGitHubRepo(
@@ -51,7 +55,7 @@ export async function fetchGitHubRepo(
     "User-Agent": "raycast-oss-stats",
   };
   if (options.token) {
-    headers.Authorization = `Bearer ${options.token}`;
+    headers["Authorization"] = `Bearer ${options.token}`;
   }
   if (options.etag) {
     headers["If-None-Match"] = options.etag;
@@ -75,25 +79,24 @@ export async function fetchGitHubRepo(
   }
   ensureOk(response, "GitHub", `No GitHub repository ${repo.owner}/${repo.repo}`);
   const body = await readJson(response, "GitHub", signal);
-  if (!isRecord(body) || typeof body.stargazers_count !== "number" || typeof body.full_name !== "string") {
+  const stars = isRecord(body) ? body["stargazers_count"] : undefined;
+  const fullName = isRecord(body) ? body["full_name"] : undefined;
+  if (typeof stars !== "number" || typeof fullName !== "string") {
     throw unreadable("GitHub");
   }
-  return {
-    modified: true,
-    stars: body.stargazers_count,
-    fullName: body.full_name,
-    etag: response.headers.get("etag") ?? undefined,
-  };
+  return { modified: true, stars, fullName, etag: response.headers.get("etag") ?? undefined };
 }
 
 export async function fetchUnghStars(repo: GitHubRepo, signal?: AbortSignal): Promise<number> {
   const response = await get(`https://ungh.cc/repos/${repo.owner}/${repo.repo}`, "ungh.cc", signal);
   ensureOk(response, "ungh.cc", `No GitHub repository ${repo.owner}/${repo.repo}`);
   const body = await readJson(response, "ungh.cc", signal);
-  if (!isRecord(body) || !isRecord(body.repo) || typeof body.repo.stars !== "number") {
+  const repoBody = isRecord(body) ? body["repo"] : undefined;
+  const stars = isRecord(repoBody) ? repoBody["stars"] : undefined;
+  if (typeof stars !== "number") {
     throw unreadable("ungh.cc");
   }
-  return body.repo.stars;
+  return stars;
 }
 
 function gitHubRetryAt(response: Response): number | undefined {

@@ -96,7 +96,7 @@ export function AddProjectPage({ onAdded }: AddProjectPageProps) {
         title="Project"
         placeholder="npm package, GitHub URL or owner/repo"
         value={text}
-        error={inputError}
+        {...(inputError === undefined ? {} : { error: inputError })}
         onChange={(value) => {
           setText(value);
           setInputError(undefined);

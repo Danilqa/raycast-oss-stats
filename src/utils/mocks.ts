@@ -6,7 +6,7 @@ export function makeFetchMock() {
     fetchMock,
     respond: (status: number, body?: unknown, headers?: Record<string, string>) => {
       const text = body === undefined ? null : typeof body === "string" ? body : JSON.stringify(body);
-      fetchMock.mockResolvedValueOnce(new Response(text, { status, headers }));
+      fetchMock.mockResolvedValueOnce(new Response(text, headers ? { status, headers } : { status }));
     },
     requestedUrl: (): string => {
       const input = fetchMock.mock.calls[0]?.[0];

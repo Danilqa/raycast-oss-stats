@@ -63,8 +63,8 @@ async function reportRefresh(refreshing: Promise<RefreshResult | undefined>) {
   try {
     const result = await refreshing;
     if (result) {
-      const { failed, title, message } = summarizeRefresh(result);
-      await showToast({ style: failed ? Toast.Style.Failure : Toast.Style.Success, title, message });
+      const { failed, ...toast } = summarizeRefresh(result);
+      await showToast({ ...toast, style: failed ? Toast.Style.Failure : Toast.Style.Success });
     }
   } catch (refreshError) {
     await showFailureToast(refreshError, { title: REFRESH_FAILED_TITLE });

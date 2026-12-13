@@ -14,8 +14,8 @@ export interface Project {
 }
 
 export interface ProjectSources {
-  npmPackage?: string;
-  github?: GitHubRepo;
+  npmPackage?: string | undefined;
+  github?: GitHubRepo | undefined;
 }
 
 export interface PackageManifest {

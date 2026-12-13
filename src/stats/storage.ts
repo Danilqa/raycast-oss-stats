@@ -1,6 +1,6 @@
 import { LocalStorage } from "@raycast/api";
 import { parseStatsStore } from "./stored-stats";
-import type { BlockedUntil, ProjectStats, StatsStore } from "./types";
+import type { BlockChanges, ProjectStats, StatsStore } from "./types";
 
 const STATS_KEY = "stats:v1";
 
@@ -24,7 +24,7 @@ export async function saveStatsStore(store: StatsStore): Promise<void> {
  * Writes one project's stats, and the hosts its fetch newly blocked, into the store as it is now,
  * so whatever another entry point saved meanwhile is kept.
  */
-export async function saveProjectStats(id: string, stats: ProjectStats, newBlocks: BlockedUntil): Promise<void> {
+export async function saveProjectStats(id: string, stats: ProjectStats, newBlocks: BlockChanges): Promise<void> {
   const store = await loadStatsStore();
   store.projects[id] = stats;
   for (const host of ["github", "npm"] as const) {

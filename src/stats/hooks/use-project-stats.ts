@@ -31,7 +31,7 @@ interface ProjectStatsOptions {
 interface ProjectStatsState {
   rows: ProjectRow[];
   isLoading: boolean;
-  error?: Error;
+  error: Error | undefined;
   refresh: () => Promise<RefreshResult>;
   reload: () => void;
 }

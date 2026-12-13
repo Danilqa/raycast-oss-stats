@@ -5,7 +5,7 @@ import type { BlockedUntil, StarsSnapshot } from "./types";
 
 export interface StarsContext {
   now: number;
-  token?: string;
+  token?: string | undefined;
   blockedUntil: BlockedUntil;
 }
 
@@ -47,7 +47,11 @@ async function fetchFromGitHub(
   const cached = previous?.source === "github" ? previous : undefined;
   const result = await fetchGitHubRepo(repo, { token: context.token, etag: cached?.etag }, signal);
   if (result.modified) {
-    return { count: result.stars, fetchedAt: context.now, source: "github", etag: result.etag };
+    const stars: StarsSnapshot = { count: result.stars, fetchedAt: context.now, source: "github" };
+    if (result.etag !== undefined) {
+      stars.etag = result.etag;
+    }
+    return stars;
   }
   if (!cached) {
     throw new RequestError("GitHub answered 304 to a request without an etag");

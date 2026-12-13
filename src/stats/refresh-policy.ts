@@ -14,9 +14,9 @@ export const ADD_PROJECT_BUDGET_MS = 60_000;
 export type RefreshMode = "auto" | "manual";
 
 export interface MetricTimes {
-  fetchedAt?: number;
-  failedAt?: number;
-  notFound?: boolean;
+  fetchedAt?: number | undefined;
+  failedAt?: number | undefined;
+  notFound?: boolean | undefined;
 }
 
 /** `notFound` says the failure at `failedAt` was a missing package or repository, which is unlikely to come back soon. */

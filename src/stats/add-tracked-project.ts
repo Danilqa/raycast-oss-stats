@@ -8,7 +8,7 @@ import type { RefreshContext } from "./refresh-metric";
 import { ADD_PROJECT_BUDGET_MS } from "./refresh-policy";
 import { refreshProjectStats } from "./refresh-stats";
 import { loadStatsStore, saveProjectStats } from "./storage";
-import type { BlockedUntil, ProjectStats } from "./types";
+import type { BlockChanges, BlockedUntil, ProjectStats } from "./types";
 
 export interface AddedProject {
   project: Project;
@@ -20,7 +20,7 @@ export interface AddedProject {
  * A project that cannot be added is refused before any request that would be thrown away.
  */
 interface AddOptions {
-  token?: string;
+  token?: string | undefined;
   signal: AbortSignal;
 }
 
@@ -73,12 +73,18 @@ function withoutMissingRepository({ project, stats }: AddedProject): AddedProjec
     throw new Error(`No GitHub repository ${owner}/${repo}`);
   }
   const { id, name, npmPackage, addedAt } = project;
-  const { downloads, downloadsFailure } = stats;
-  return { project: { id, name, npmPackage, addedAt }, stats: { downloads, downloadsFailure } };
+  const kept: ProjectStats = {};
+  if (stats.downloads) {
+    kept.downloads = stats.downloads;
+  }
+  if (stats.downloadsFailure) {
+    kept.downloadsFailure = stats.downloadsFailure;
+  }
+  return { project: { id, name, npmPackage, addedAt }, stats: kept };
 }
 
-function newBlocks(before: BlockedUntil, after: BlockedUntil): BlockedUntil {
-  const changed: BlockedUntil = {};
+function newBlocks(before: BlockedUntil, after: BlockedUntil): BlockChanges {
+  const changed: BlockChanges = {};
   for (const host of ["github", "npm"] as const) {
     if (after[host] !== before[host]) {
       changed[host] = after[host];

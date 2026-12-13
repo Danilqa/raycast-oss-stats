@@ -113,7 +113,7 @@ export function ManageProjectsPage() {
           key={row.project.id}
           id={row.project.id}
           title={row.project.name}
-          subtitle={row.project.github ? `${row.project.github.owner}/${row.project.github.repo}` : undefined}
+          {...(row.project.github ? { subtitle: `${row.project.github.owner}/${row.project.github.repo}` } : {})}
           accessories={projectRowAccessories(row, Color.Orange)}
           actions={
             <ActionPanel>

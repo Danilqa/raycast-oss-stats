@@ -2,11 +2,11 @@ const TIMEOUT_MS = 8_000;
 export const RATE_LIMIT_FALLBACK_MS = 60 * 60 * 1000;
 
 export class NotFoundError extends Error {
-  name = "NotFoundError";
+  override name = "NotFoundError";
 }
 
 export class RateLimitedError extends Error {
-  name = "RateLimitedError";
+  override name = "RateLimitedError";
   /** Epoch ms after which the host may be asked again. */
   readonly retryAt: number;
 
@@ -17,7 +17,7 @@ export class RateLimitedError extends Error {
 }
 
 export class RequestError extends Error {
-  name = "RequestError";
+  override name = "RequestError";
 }
 
 export async function get(
@@ -27,8 +27,12 @@ export async function get(
   headers?: Record<string, string>,
 ): Promise<Response> {
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
+  const init: RequestInit = { signal: signal ? AbortSignal.any([signal, timeout]) : timeout };
+  if (headers) {
+    init.headers = headers;
+  }
   try {
-    return await fetch(url, { headers, signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+    return await fetch(url, init);
   } catch {
     throw noResponse(host, signal);
   }

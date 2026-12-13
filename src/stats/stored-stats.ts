@@ -10,33 +10,37 @@ import type {
 } from "./types";
 
 export function parseStatsStore(value: unknown): StatsStore | undefined {
-  if (!isRecord(value) || !isRecord(value.projects)) {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const { projects: storedProjects, blockedUntil } = value;
+  if (!isRecord(storedProjects)) {
     return undefined;
   }
   const projects: Record<string, ProjectStats> = {};
-  for (const [id, stats] of Object.entries(value.projects)) {
+  for (const [id, stats] of Object.entries(storedProjects)) {
     if (isRecord(stats)) {
       projects[id] = parseProjectStats(stats);
     }
   }
-  return { projects, blockedUntil: parseBlockedUntil(value.blockedUntil) };
+  return { projects, blockedUntil: parseBlockedUntil(blockedUntil) };
 }
 
 function parseProjectStats(value: Record<string, unknown>): ProjectStats {
   const stats: ProjectStats = {};
-  const stars = parseStars(value.stars);
+  const stars = parseStars(value["stars"]);
   if (stars) {
     stats.stars = stars;
   }
-  const starsFailure = parseFailure(value.starsFailure);
+  const starsFailure = parseFailure(value["starsFailure"]);
   if (starsFailure) {
     stats.starsFailure = starsFailure;
   }
-  const downloads = parseDownloads(value.downloads);
+  const downloads = parseDownloads(value["downloads"]);
   if (downloads) {
     stats.downloads = downloads;
   }
-  const downloadsFailure = parseFailure(value.downloadsFailure);
+  const downloadsFailure = parseFailure(value["downloadsFailure"]);
   if (downloadsFailure) {
     stats.downloadsFailure = downloadsFailure;
   }
@@ -44,42 +48,58 @@ function parseProjectStats(value: Record<string, unknown>): ProjectStats {
 }
 
 function parseStars(value: unknown): StarsSnapshot | undefined {
-  if (
-    !isRecord(value) ||
-    typeof value.count !== "number" ||
-    typeof value.fetchedAt !== "number" ||
-    (value.source !== "github" && value.source !== "ungh")
-  ) {
+  if (!isRecord(value)) {
     return undefined;
   }
-  const stars: StarsSnapshot = { count: value.count, fetchedAt: value.fetchedAt, source: value.source };
-  if (typeof value.etag === "string") {
-    stars.etag = value.etag;
+  const { count, fetchedAt, source, etag } = value;
+  if (typeof count !== "number" || typeof fetchedAt !== "number" || (source !== "github" && source !== "ungh")) {
+    return undefined;
+  }
+  const stars: StarsSnapshot = { count, fetchedAt, source };
+  if (typeof etag === "string") {
+    stars.etag = etag;
   }
   return stars;
 }
 
 function parseDownloads(value: unknown): DownloadsSnapshot | undefined {
-  if (!isRecord(value) || typeof value.fetchedAt !== "number" || !isRecord(value.years)) {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const { years: storedYears, fetchedAt } = value;
+  if (typeof fetchedAt !== "number" || !isRecord(storedYears)) {
     return undefined;
   }
   const years: Record<string, YearDownloads> = {};
-  for (const [year, downloads] of Object.entries(value.years)) {
-    if (!isRecord(downloads) || typeof downloads.downloads !== "number" || typeof downloads.final !== "boolean") {
+  for (const [year, yearDownloads] of Object.entries(storedYears)) {
+    const parsed = parseYearDownloads(yearDownloads);
+    if (!parsed) {
       // A total that silently leaves out a year would show too few downloads until the next refresh.
       return undefined;
     }
-    years[year] = { downloads: downloads.downloads, final: downloads.final };
+    years[year] = parsed;
   }
-  return { years, fetchedAt: value.fetchedAt };
+  return { years, fetchedAt };
+}
+
+function parseYearDownloads(value: unknown): YearDownloads | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const { downloads, final } = value;
+  return typeof downloads === "number" && typeof final === "boolean" ? { downloads, final } : undefined;
 }
 
 function parseFailure(value: unknown): FetchFailure | undefined {
-  if (!isRecord(value) || typeof value.message !== "string" || typeof value.at !== "number") {
+  if (!isRecord(value)) {
     return undefined;
   }
-  const failure: FetchFailure = { message: value.message, at: value.at };
-  if (value.notFound === true) {
+  const { message, at, notFound } = value;
+  if (typeof message !== "string" || typeof at !== "number") {
+    return undefined;
+  }
+  const failure: FetchFailure = { message, at };
+  if (notFound === true) {
     failure.notFound = true;
   }
   return failure;

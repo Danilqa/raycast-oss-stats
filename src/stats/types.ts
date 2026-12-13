@@ -42,6 +42,12 @@ export interface RefreshResult {
   staleRows: number;
 }
 
+/** The hosts a fetch newly blocked; an `undefined` value leaves the host as it is. */
+export interface BlockChanges {
+  github?: number | undefined;
+  npm?: number | undefined;
+}
+
 export interface StatsStore {
   projects: Record<string, ProjectStats>;
   blockedUntil: BlockedUntil;

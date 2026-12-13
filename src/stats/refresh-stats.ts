@@ -30,7 +30,7 @@ export async function refreshProjectStats(
 
 interface RefreshOptions {
   mode: RefreshMode;
-  token?: string;
+  token?: string | undefined;
   signal?: AbortSignal;
 }
 
@@ -67,8 +67,9 @@ export async function refreshStats(projects: Project[], options: RefreshOptions)
   const [latest, storedProjects] = await Promise.all([loadStatsStore(), loadProjects()]);
   const store: StatsStore = { projects: {}, blockedUntil: activeBlocks(latest.blockedUntil, now) };
   for (const host of ["github", "npm"] as const) {
-    if (context.blockedUntil[host] !== initialBlocks[host]) {
-      store.blockedUntil[host] = context.blockedUntil[host];
+    const blockedUntil = context.blockedUntil[host];
+    if (blockedUntil !== undefined && blockedUntil !== initialBlocks[host]) {
+      store.blockedUntil[host] = blockedUntil;
     }
   }
   for (const { id } of storedProjects) {
@@ -107,8 +108,9 @@ async function runPass(
 function activeBlocks(blockedUntil: BlockedUntil, now: number): BlockedUntil {
   const active: BlockedUntil = {};
   for (const host of ["github", "npm"] as const) {
-    if (isBlocked(blockedUntil[host], now)) {
-      active[host] = blockedUntil[host];
+    const until = blockedUntil[host];
+    if (until !== undefined && isBlocked(until, now)) {
+      active[host] = until;
     }
   }
   return active;

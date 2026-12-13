@@ -1,7 +1,8 @@
 import type { GitHubRepo, Project } from "./types";
 
 export function makeNpmProject(name: string, github?: GitHubRepo): Project {
-  return { id: `npm:${name}`.toLowerCase(), name, npmPackage: name, github, addedAt: 1 };
+  const project: Project = { id: `npm:${name}`.toLowerCase(), name, npmPackage: name, addedAt: 1 };
+  return github === undefined ? project : { ...project, github };
 }
 
 export function makeGitHubProject(owner: string, repo: string): Project {

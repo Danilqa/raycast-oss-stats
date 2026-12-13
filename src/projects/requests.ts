@@ -6,10 +6,14 @@ export async function fetchLatestManifest(pkg: string, signal?: AbortSignal): Pr
   const response = await get(`https://registry.npmjs.org/${pkg}/latest`, "npm", signal);
   ensureOk(response, "npm", `No npm package named "${pkg}"`);
   const body = await readJson(response, "npm", signal);
-  if (!isRecord(body) || typeof body.name !== "string") {
+  if (!isRecord(body)) {
     throw unreadable("npm");
   }
-  return { name: body.name, repository: body.repository };
+  const { name, repository } = body;
+  if (typeof name !== "string") {
+    throw unreadable("npm");
+  }
+  return { name, repository };
 }
 
 export async function fetchRepoPackageJson(
@@ -32,12 +36,13 @@ export async function fetchRepoPackageJson(
   if (!isRecord(body)) {
     return undefined;
   }
+  const { name, private: isPrivate } = body;
   const manifest: RepoPackageJson = {};
-  if (typeof body.name === "string") {
-    manifest.name = body.name;
+  if (typeof name === "string") {
+    manifest.name = name;
   }
-  if (typeof body.private === "boolean") {
-    manifest.private = body.private;
+  if (typeof isPrivate === "boolean") {
+    manifest.private = isPrivate;
   }
   return manifest;
 }

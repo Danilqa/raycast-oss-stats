@@ -29,7 +29,7 @@ async function store(projects: Project[]) {
 
 function storedIds(): unknown[] {
   const stored: unknown = JSON.parse(items.get(KEY) ?? "[]");
-  return Array.isArray(stored) ? stored.map((project: unknown) => (isRecord(project) ? project.id : undefined)) : [];
+  return Array.isArray(stored) ? stored.map((project: unknown) => (isRecord(project) ? project["id"] : undefined)) : [];
 }
 
 const ids = (projects: Project[]) => projects.map((project) => project.id);
