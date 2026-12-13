@@ -1,6 +1,6 @@
 # AGENTS.md
 
-OSS Stats is a Raycast extension that shows the GitHub stars and all-time npm downloads of up to 12 open-source projects: the Add Project and Manage Projects commands and the Project Stats widget. The README says what it does for its users and which hosts it contacts. This file says how the code is laid out and written.
+OSS Stats is a Raycast extension that shows the GitHub stars and all-time npm downloads of up to 12 open-source projects: the Add Project and Manage Projects commands and the Project Stats widget. The README and `docs/` say what it does for its users, and `docs/data-and-limits.md` lists the hosts it contacts. This file says how the code is laid out and written.
 
 ## Commands
 
