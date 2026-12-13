@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Form, showToast, Toast } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
 import { readGitHubToken } from "../preferences";
+import type { ProjectInput } from "../projects/project-input";
 import { parseProjectInput } from "../projects/project-input";
 import type { Project } from "../projects/types";
 import { addTrackedProject } from "../stats/add-tracked-project";
@@ -15,7 +16,11 @@ const ACCEPTED_FORMS = [
   "• A GitHub owner/repo: Danilqa/node-file-router",
 ].join("\n");
 
-export function AddProjectPage({ onAdded }: { onAdded?: (project: Project) => void }) {
+interface AddProjectPageProps {
+  onAdded?: (project: Project) => void;
+}
+
+export function AddProjectPage({ onAdded }: AddProjectPageProps) {
   const [text, setText] = useState("");
   const [inputError, setInputError] = useState<string>();
   const [isAdding, setIsAdding] = useState(false);
@@ -42,6 +47,13 @@ export function AddProjectPage({ onAdded }: { onAdded?: (project: Project) => vo
     adding.current = true;
     setIsAdding(true);
     const toast = await showToast({ style: Toast.Style.Animated, title: "Looking up project…" });
+    await add(input, signal, toast).finally(() => {
+      adding.current = false;
+      setIsAdding(false);
+    });
+  }
+
+  async function add(input: ProjectInput, signal: AbortSignal, toast: Toast) {
     try {
       const added = await addTrackedProject(input, { token: readGitHubToken(), signal });
       if (!added) {
@@ -67,9 +79,6 @@ export function AddProjectPage({ onAdded }: { onAdded?: (project: Project) => vo
       toast.style = Toast.Style.Failure;
       toast.title = "Could not add project";
       toast.message = getErrorMessage(error);
-    } finally {
-      adding.current = false;
-      setIsAdding(false);
     }
   }
 

@@ -9,6 +9,7 @@ import {
   ProjectLimitError,
   removeProject,
 } from "./storage";
+import { isRecord } from "../utils/json";
 import { MAX_PROJECTS } from "./constants";
 import { makeGitHubProject, makeNpmProject } from "./mocks";
 import type { Project } from "./types";
@@ -26,8 +27,9 @@ async function store(projects: Project[]) {
   await LocalStorage.setItem(KEY, JSON.stringify(projects));
 }
 
-async function storedIds(): Promise<string[]> {
-  return (JSON.parse(items.get(KEY) ?? "[]") as Project[]).map((project) => project.id);
+function storedIds(): unknown[] {
+  const stored: unknown = JSON.parse(items.get(KEY) ?? "[]");
+  return Array.isArray(stored) ? stored.map((project: unknown) => (isRecord(project) ? project.id : undefined)) : [];
 }
 
 const ids = (projects: Project[]) => projects.map((project) => project.id);
@@ -71,7 +73,7 @@ describe("addProject", () => {
     const projects = await addProject(makeGitHubProject("o", "r"));
 
     expect(ids(projects)).toEqual(["npm:react", "github:o/r"]);
-    expect(await storedIds()).toEqual(["npm:react", "github:o/r"]);
+    expect(storedIds()).toEqual(["npm:react", "github:o/r"]);
   });
 
   it("adds to empty storage", async () => {
@@ -99,7 +101,7 @@ describe("addProject", () => {
     await store([stored]);
 
     await expect(addProject(added)).rejects.toBeInstanceOf(DuplicateProjectError);
-    expect(await storedIds()).toEqual([stored.id]);
+    expect(storedIds()).toEqual([stored.id]);
   });
 
   it("gives the duplicate error a readable message", async () => {
@@ -116,7 +118,7 @@ describe("addProject", () => {
 
     await expect(added).rejects.toBeInstanceOf(ProjectLimitError);
     await expect(added).rejects.toThrow(`You can track up to ${MAX_PROJECTS} projects`);
-    expect(await storedIds()).toEqual(ids(full));
+    expect(storedIds()).toEqual(ids(full));
   });
 
   it("accepts the last project that fits", async () => {
@@ -176,7 +178,7 @@ describe("removeProject", () => {
     const projects = await removeProject("npm:b");
 
     expect(ids(projects)).toEqual(["npm:a", "npm:c"]);
-    expect(await storedIds()).toEqual(["npm:a", "npm:c"]);
+    expect(storedIds()).toEqual(["npm:a", "npm:c"]);
   });
 
   it("leaves the list unchanged for an unknown id", async () => {
@@ -199,6 +201,6 @@ describe("moveProject", () => {
     ["npm:missing", "up", ["npm:a", "npm:b", "npm:c"]],
   ])("moves %s %s", async (id, direction, expected) => {
     expect(ids(await moveProject(id, direction))).toEqual(expected);
-    expect(await storedIds()).toEqual(expected);
+    expect(storedIds()).toEqual(expected);
   });
 });

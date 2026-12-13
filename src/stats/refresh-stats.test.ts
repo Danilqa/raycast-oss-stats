@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeNpmProject } from "../projects/mocks";
 import type { Project } from "../projects/types";
 import { NotFoundError, RateLimitedError, RequestError } from "../utils/api";
+import { toError } from "../utils/error";
 import { refreshDownloads } from "./downloads";
+import { readSavedStats } from "./mocks";
 import type * as DownloadsModule from "./downloads";
 import { REFRESH_INTERVAL_MS, REQUEST_BUDGET_MS } from "./refresh-policy";
 import { refreshProjectStats, refreshStats } from "./refresh-stats";
@@ -60,7 +62,7 @@ function storedProjects(projects: Project[]) {
 }
 
 function saved(): StatsStore {
-  return JSON.parse(items.get(KEY) ?? "null");
+  return readSavedStats(items);
 }
 
 function context(overrides: Partial<Parameters<typeof refreshProjectStats>[2]> = {}) {
@@ -70,7 +72,7 @@ function context(overrides: Partial<Parameters<typeof refreshProjectStats>[2]> =
 /** A fetch that never answers on its own and fails as `fetch` does once its signal aborts. */
 function hangUntilAborted(signal: AbortSignal | undefined): Promise<never> {
   return new Promise((_, reject) => {
-    signal?.addEventListener("abort", () => reject(signal.reason));
+    signal?.addEventListener("abort", () => reject(toError(signal.reason)));
   });
 }
 
@@ -90,8 +92,8 @@ beforeEach(() => {
   storedProjects([A, B, C]);
   stars.mockReset();
   downloads.mockReset();
-  stars.mockImplementation(async (_, __, ctx) => starsAt(ctx.now, 100));
-  downloads.mockImplementation(async (_, __, now) => downloadsAt(now, 500));
+  stars.mockImplementation((_, __, ctx) => Promise.resolve(starsAt(ctx.now, 100)));
+  downloads.mockImplementation((_, __, now) => Promise.resolve(downloadsAt(now, 500)));
   setItem.mockClear();
   getItem.mockClear();
 });
@@ -211,7 +213,7 @@ describe("refreshStats", () => {
     expect(stars).toHaveBeenCalledTimes(3);
     expect(result.attempted).toBe(4);
     expect(saved().blockedUntil).toEqual({ npm: retryAt });
-    expect(saved().projects[A.id].downloadsFailure).toEqual({ message: "npm rate limit reached", at: NOW });
+    expect(saved().projects[A.id]?.downloadsFailure).toEqual({ message: "npm rate limit reached", at: NOW });
     expect(saved().projects[B.id]).toEqual({ stars: starsAt(NOW, 100) });
   });
 
@@ -264,9 +266,9 @@ describe("refreshStats", () => {
   });
 
   it("stores a GitHub block set while fetching stars", async () => {
-    stars.mockImplementation(async (_, __, ctx) => {
+    stars.mockImplementation((_, __, ctx) => {
       ctx.blockedUntil.github = NOW + HOUR;
-      return { count: 3, fetchedAt: ctx.now, source: "ungh" };
+      return Promise.resolve({ count: 3, fetchedAt: ctx.now, source: "ungh" });
     });
 
     await refreshStats([A], { mode: "auto" });
@@ -285,9 +287,9 @@ describe("refreshStats", () => {
   });
 
   it("starts no call after the deadline", async () => {
-    stars.mockImplementation(async (_, __, ctx) => {
+    stars.mockImplementation((_, __, ctx) => {
       vi.setSystemTime(NOW + REQUEST_BUDGET_MS);
-      return starsAt(ctx.now, 100);
+      return Promise.resolve(starsAt(ctx.now, 100));
     });
     stored({ projects: { [A.id]: { downloads: downloadsAt(FRESH) }, [B.id]: { downloads: downloadsAt(FRESH) } } });
 
@@ -309,7 +311,7 @@ describe("refreshStats", () => {
 
   it("keeps entries and blocks written by someone else during the run", async () => {
     stored({ projects: { [A.id]: { stars: starsAt(STALE), downloads: downloadsAt(FRESH) }, [B.id]: fresh() } });
-    stars.mockImplementation(async (_, __, ctx) => {
+    stars.mockImplementation((_, __, ctx) => {
       stored({
         projects: {
           [A.id]: { stars: starsAt(STALE), downloads: downloadsAt(NOW, 42) },
@@ -317,7 +319,7 @@ describe("refreshStats", () => {
         },
         blockedUntil: { npm: NOW + HOUR },
       });
-      return starsAt(ctx.now, 100);
+      return Promise.resolve(starsAt(ctx.now, 100));
     });
 
     const result = await refreshStats([A, B], { mode: "auto" });
@@ -373,16 +375,16 @@ describe("refreshStats", () => {
 
   it("passes on a signal that follows the caller's and starts no call once it is aborted", async () => {
     const controller = new AbortController();
-    stars.mockImplementation(async () => {
+    stars.mockImplementation(() => {
       controller.abort();
-      throw controller.signal.reason;
+      return Promise.reject(toError(controller.signal.reason));
     });
     stored({ projects: { [A.id]: { downloads: downloadsAt(FRESH) }, [B.id]: { downloads: downloadsAt(FRESH) } } });
 
     const result = await refreshStats([A, B], { mode: "auto", signal: controller.signal });
 
     expect(stars).toHaveBeenCalledTimes(1);
-    expect(stars.mock.calls[0][3]?.aborted).toBe(true);
+    expect(stars.mock.calls[0]?.[3]?.aborted).toBe(true);
     expect(result.attempted).toBe(1);
     expect(saved().projects[A.id]).toStrictEqual({ downloads: downloadsAt(FRESH) });
   });
@@ -395,9 +397,9 @@ describe("refreshStats", () => {
     };
     stored({ projects: { [A.id]: { ...previousStars, downloads: downloadsAt(STALE, 9) } } });
     let downloadsDone = false;
-    downloads.mockImplementation(async (_, __, now) => {
+    downloads.mockImplementation((_, __, now) => {
       downloadsDone = true;
-      return downloadsAt(now, 500);
+      return Promise.resolve(downloadsAt(now, 500));
     });
     stars.mockImplementation(async () => {
       while (!downloadsDone) {
@@ -472,10 +474,10 @@ describe("refreshStats", () => {
     const D = project("d");
     storedProjects([A]);
     stored({ projects: { [A.id]: { stars: starsAt(STALE), downloads: downloadsAt(FRESH) } } });
-    stars.mockImplementation(async (_, __, ctx) => {
+    stars.mockImplementation((_, __, ctx) => {
       storedProjects([A, D]);
       stored({ projects: { [A.id]: { stars: starsAt(STALE), downloads: downloadsAt(FRESH) }, [D.id]: fresh() } });
-      return starsAt(ctx.now, 100);
+      return Promise.resolve(starsAt(ctx.now, 100));
     });
 
     await refreshStats([A], { mode: "auto" });
@@ -489,9 +491,9 @@ describe("refreshStats", () => {
   it("prunes a project removed from storage during the run even though it was in the list given", async () => {
     storedProjects([A, B]);
     stored({ projects: { [A.id]: { stars: starsAt(STALE) }, [B.id]: { stars: starsAt(STALE) } } });
-    stars.mockImplementation(async (repo, __, ctx) => {
+    stars.mockImplementation((repo, __, ctx) => {
       storedProjects([A]);
-      return starsAt(ctx.now, repo.repo === "a" ? 1 : 2);
+      return Promise.resolve(starsAt(ctx.now, repo.repo === "a" ? 1 : 2));
     });
 
     const result = await refreshStats([A, B], { mode: "auto" });

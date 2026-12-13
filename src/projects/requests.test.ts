@@ -87,6 +87,6 @@ describe("fetchRepoPackageJson", () => {
 
     const error = await fetchRepoPackageJson(REPO).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RateLimitedError);
-    expect((error as RateLimitedError).retryAt).toBe(NOW + 300_000);
+    expect(error).toHaveProperty("retryAt", NOW + 300_000);
   });
 });

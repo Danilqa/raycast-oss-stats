@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { MetricTimes } from "./refresh-policy";
 import {
   ADD_PROJECT_BUDGET_MS,
   isDue,
@@ -23,7 +24,7 @@ describe("constants", () => {
 });
 
 describe("isDue in auto mode", () => {
-  it.each<[string, { fetchedAt?: number; failedAt?: number }, boolean]>([
+  it.each<[string, MetricTimes, boolean]>([
     ["never fetched and never failed", {}, true],
     ["fetched exactly 12 hours ago", { fetchedAt: NOW - 12 * HOUR }, true],
     ["fetched just under 12 hours ago", { fetchedAt: NOW - 12 * HOUR + 1 }, false],
@@ -44,7 +45,7 @@ describe("isDue in auto mode", () => {
     expect(isDue(metric, NOW, "auto")).toBe(expected);
   });
 
-  it.each<[string, { fetchedAt?: number; failedAt?: number; notFound?: boolean }, boolean]>([
+  it.each<[string, MetricTimes, boolean]>([
     ["only not found, exactly 12 hours ago", { failedAt: NOW - 12 * HOUR, notFound: true }, true],
     ["only not found, just under 12 hours ago", { failedAt: NOW - 12 * HOUR + 1, notFound: true }, false],
     ["only not found, 1 hour ago", { failedAt: NOW - HOUR, notFound: true }, false],
@@ -70,7 +71,7 @@ describe("isDue in auto mode", () => {
 });
 
 describe("isDue in manual mode", () => {
-  it.each<[string, { fetchedAt?: number; failedAt?: number; notFound?: boolean }, boolean]>([
+  it.each<[string, MetricTimes, boolean]>([
     ["never fetched and never failed", {}, true],
     ["fetched exactly 10 minutes ago", { fetchedAt: NOW - 10 * MINUTE }, true],
     ["fetched just under 10 minutes ago", { fetchedAt: NOW - 10 * MINUTE + 1 }, false],

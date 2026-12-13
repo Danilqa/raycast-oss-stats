@@ -4,7 +4,7 @@ import type { ProjectInput } from "./project-input";
 import { projectId } from "./project-id";
 import { isSameRepo, parseGitHubRepository } from "./repository-url";
 import { fetchLatestManifest, fetchRepoPackageJson } from "./requests";
-import type { GitHubRepo, Project } from "./types";
+import type { GitHubRepo, Project, ProjectSources } from "./types";
 
 /** Turns what the user typed into a project, without calling api.github.com, so adding spends none of its limit. */
 export async function resolveProject(input: ProjectInput, signal?: AbortSignal): Promise<Project> {
@@ -51,7 +51,7 @@ async function findPackageOf(repo: GitHubRepo, signal: AbortSignal | undefined):
   }
 }
 
-function toProject(identity: { npmPackage?: string; github?: GitHubRepo }): Project {
+function toProject(identity: ProjectSources): Project {
   const project: Project = {
     id: projectId(identity),
     name: identity.npmPackage ?? identity.github?.repo ?? "",

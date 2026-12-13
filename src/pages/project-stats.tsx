@@ -5,6 +5,7 @@ import { ProjectLinkActions } from "../stats/components";
 import { useProjectStats } from "../stats/hooks";
 import { projectRowAccessories } from "../stats/project-row-accessories";
 import { REFRESH_FAILED_TITLE, summarizeRefresh } from "../stats/refresh-summary";
+import type { RefreshResult } from "../stats/types";
 
 // Raycast stops a widget whose action runs past about 30 s, so the action stops waiting and lets the run carry on.
 const REFRESH_ACTION_WAIT_MS = 25_000;
@@ -17,17 +18,7 @@ export function ProjectStatsPage() {
     const gaveUp = new Promise<undefined>((resolve) => {
       timer = setTimeout(() => resolve(undefined), REFRESH_ACTION_WAIT_MS);
     });
-    try {
-      const result = await Promise.race([refresh(), gaveUp]);
-      if (result) {
-        const { failed, title, message } = summarizeRefresh(result);
-        await showToast({ style: failed ? Toast.Style.Failure : Toast.Style.Success, title, message });
-      }
-    } catch (refreshError) {
-      await showFailureToast(refreshError, { title: REFRESH_FAILED_TITLE });
-    } finally {
-      clearTimeout(timer);
-    }
+    await reportRefresh(Promise.race([refresh(), gaveUp])).finally(() => clearTimeout(timer));
   }
 
   return (
@@ -66,6 +57,18 @@ export function ProjectStatsPage() {
       ))}
     </Widget.List>
   );
+}
+
+async function reportRefresh(refreshing: Promise<RefreshResult | undefined>) {
+  try {
+    const result = await refreshing;
+    if (result) {
+      const { failed, title, message } = summarizeRefresh(result);
+      await showToast({ style: failed ? Toast.Style.Failure : Toast.Style.Success, title, message });
+    }
+  } catch (refreshError) {
+    await showFailureToast(refreshError, { title: REFRESH_FAILED_TITLE });
+  }
 }
 
 async function openCommand(name: string, title: string) {

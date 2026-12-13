@@ -55,7 +55,7 @@ describe("fetchDownloads", () => {
 
     const error = await fetchDownloads("node-file-router", "2023-01-01", "2023-12-31").catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RateLimitedError);
-    expect((error as RateLimitedError).retryAt).toBe(NOW + 120_000);
+    expect(error).toHaveProperty("retryAt", NOW + 120_000);
   });
 
   it("maps 429 without a time to RateLimitedError one hour from now", async () => {
@@ -63,7 +63,7 @@ describe("fetchDownloads", () => {
 
     const error = await fetchDownloads("node-file-router", "2023-01-01", "2023-12-31").catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RateLimitedError);
-    expect((error as RateLimitedError).retryAt).toBe(NOW + HOUR);
+    expect(error).toHaveProperty("retryAt", NOW + HOUR);
   });
 
   it("maps a server error to RequestError naming the status", async () => {
@@ -154,14 +154,14 @@ describe("fetchGitHubRepo", () => {
 
     const error = await fetchGitHubRepo(REPO, {}).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RateLimitedError);
-    expect((error as RateLimitedError).retryAt).toBe(reset * 1000);
+    expect(error).toHaveProperty("retryAt", reset * 1000);
   });
 
   it("maps 403 with no remaining requests and no reset time to one hour from now", async () => {
     respond(403, { message: "API rate limit exceeded" }, { "x-ratelimit-remaining": "0" });
 
     const error = await fetchGitHubRepo(REPO, {}).catch((e: unknown) => e);
-    expect((error as RateLimitedError).retryAt).toBe(NOW + HOUR);
+    expect(error).toHaveProperty("retryAt", NOW + HOUR);
   });
 
   it("maps 429 with Retry-After to RateLimitedError", async () => {
@@ -169,7 +169,7 @@ describe("fetchGitHubRepo", () => {
 
     const error = await fetchGitHubRepo(REPO, {}).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RateLimitedError);
-    expect((error as RateLimitedError).retryAt).toBe(NOW + 60_000);
+    expect(error).toHaveProperty("retryAt", NOW + 60_000);
   });
 
   it("maps a bare 429 to RateLimitedError one hour from now", async () => {
@@ -177,7 +177,7 @@ describe("fetchGitHubRepo", () => {
 
     const error = await fetchGitHubRepo(REPO, {}).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RateLimitedError);
-    expect((error as RateLimitedError).retryAt).toBe(NOW + HOUR);
+    expect(error).toHaveProperty("retryAt", NOW + HOUR);
   });
 
   it("maps 429 with Retry-After as an HTTP date to RateLimitedError at that date", async () => {
@@ -186,7 +186,7 @@ describe("fetchGitHubRepo", () => {
 
     const error = await fetchGitHubRepo(REPO, {}).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RateLimitedError);
-    expect((error as RateLimitedError).retryAt).toBe(retryAt);
+    expect(error).toHaveProperty("retryAt", retryAt);
   });
 
   it("maps 429 with no remaining requests to RateLimitedError at the reset time", async () => {
@@ -194,7 +194,7 @@ describe("fetchGitHubRepo", () => {
     respond(429, { message: "rate limit" }, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": `${reset}` });
 
     const error = await fetchGitHubRepo(REPO, {}).catch((e: unknown) => e);
-    expect((error as RateLimitedError).retryAt).toBe(reset * 1000);
+    expect(error).toHaveProperty("retryAt", reset * 1000);
   });
 
   it("maps 403 that is not a rate limit to RequestError", async () => {
@@ -241,6 +241,6 @@ describe("fetchUnghStars", () => {
 
     const error = await fetchUnghStars(REPO).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RateLimitedError);
-    expect((error as RateLimitedError).retryAt).toBe(NOW + HOUR);
+    expect(error).toHaveProperty("retryAt", NOW + HOUR);
   });
 });

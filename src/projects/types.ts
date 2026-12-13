@@ -12,3 +12,18 @@ export interface Project {
   github?: GitHubRepo;
   addedAt: number;
 }
+
+export interface ProjectSources {
+  npmPackage?: string;
+  github?: GitHubRepo;
+}
+
+export interface PackageManifest {
+  name: string;
+  repository?: unknown;
+}
+
+export interface RepoPackageJson {
+  name?: string;
+  private?: boolean;
+}

@@ -5,6 +5,37 @@ import unicorn from "eslint-plugin-unicorn";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
+const componentPropsName = {
+  meta: {
+    type: "suggestion",
+    messages: { name: "Type the props of {{component}} as a named `{{expected}}` interface." },
+    schema: [],
+  },
+  create(context) {
+    const check = (name, fn) => {
+      const annotation = fn.params[0]?.typeAnnotation?.typeAnnotation;
+      if (name === undefined || !/^[A-Z]/.test(name) || annotation === undefined) return;
+      const expected = `${name}Props`;
+      const isExpected =
+        annotation.type === "TSTypeReference" &&
+        annotation.typeName.type === "Identifier" &&
+        annotation.typeName.name === expected;
+      if (!isExpected) {
+        context.report({ node: annotation, messageId: "name", data: { component: name, expected } });
+      }
+    };
+    return {
+      FunctionDeclaration: (node) => check(node.id?.name, node),
+      FunctionExpression: (node) => check(node.id?.name, node),
+      VariableDeclarator: (node) => {
+        if (node.id.type === "Identifier" && node.init?.type === "ArrowFunctionExpression") {
+          check(node.id.name, node.init);
+        }
+      },
+    };
+  },
+};
+
 const MOST_LINES = 200;
 
 export default defineConfig(
@@ -15,6 +46,7 @@ export default defineConfig(
   {
     files: ["src/**/*.{ts,tsx}"],
     extends: [reactHooks.configs.flat["recommended-latest"]],
+    rules: { "react-hooks/todo": "error", "react-hooks/invariant": "error" },
   },
   {
     plugins: { unicorn },
@@ -22,7 +54,7 @@ export default defineConfig(
   },
   {
     files: ["**/*.{ts,tsx,mts}"],
-    extends: [tseslint.configs.base],
+    extends: [tseslint.configs.strictTypeChecked],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
@@ -31,6 +63,7 @@ export default defineConfig(
         "error",
         { "ts-check": false, "ts-expect-error": true, "ts-ignore": true, "ts-nocheck": true },
       ],
+      "@typescript-eslint/consistent-type-assertions": ["error", { assertionStyle: "never" }],
       "@typescript-eslint/consistent-type-definitions": ["error", "interface"],
       "@typescript-eslint/consistent-type-imports": ["error", { fixStyle: "separate-type-imports" }],
       "@typescript-eslint/naming-convention": [
@@ -39,6 +72,7 @@ export default defineConfig(
         { selector: "interface", format: ["PascalCase"], custom: { regex: "^(Props$|I[A-Z])", match: false } },
       ],
       "@typescript-eslint/no-confusing-void-expression": ["error", { ignoreArrowShorthand: true }],
+      "@typescript-eslint/no-empty-object-type": ["error", { allowInterfaces: "with-single-extends" }],
       "@typescript-eslint/no-explicit-any": ["error", { ignoreRestArgs: false }],
       "@typescript-eslint/no-floating-promises": "error",
       "@typescript-eslint/no-import-type-side-effects": "error",
@@ -46,7 +80,17 @@ export default defineConfig(
       "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
       "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }],
       "@typescript-eslint/switch-exhaustiveness-check": "error",
+      "no-restricted-syntax": [
+        "error",
+        { selector: "TSEnumDeclaration", message: "Enums are not allowed. Use a union of literal types." },
+        { selector: "TSTypeLiteral", message: "Inline types are not allowed. Declare a named interface." },
+      ],
     },
+  },
+  {
+    files: ["**/*.tsx"],
+    plugins: { "oss-stats": { rules: { "component-props-name": componentPropsName } } },
+    rules: { "oss-stats/component-props-name": "error" },
   },
   {
     // "Move Up" pairs with "Move Down"; the rule reads "Up" as a preposition.

@@ -26,11 +26,11 @@ export interface ProjectRow {
 const NOT_LOADED: Metric = { text: "—", tooltip: "Not loaded yet" };
 
 export function toProjectRows(projects: Project[], store: StatsStore): ProjectRow[] {
-  const shortTitles = projects.map(shortTitle);
-  const keys = shortTitles.map((title) => title.toLowerCase());
-  return projects.map((project, index) => {
-    const shared = keys.filter((key) => key === keys[index]).length > 1;
-    return toProjectRow(project, shared ? project.name : shortTitles[index], store.projects[project.id] ?? {});
+  const keys = projects.map((project) => shortTitle(project).toLowerCase());
+  return projects.map((project) => {
+    const title = shortTitle(project);
+    const shared = keys.filter((key) => key === title.toLowerCase()).length > 1;
+    return toProjectRow(project, shared ? project.name : title, store.projects[project.id] ?? {});
   });
 }
 

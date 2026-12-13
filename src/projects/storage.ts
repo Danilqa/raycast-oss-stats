@@ -77,11 +77,14 @@ export async function moveProject(id: string, direction: "up" | "down"): Promise
   const projects = await loadProjects();
   const from = projects.findIndex((project) => project.id === id);
   const to = direction === "up" ? from - 1 : from + 1;
-  if (from === -1 || to < 0 || to >= projects.length) {
+  const moving = projects[from];
+  const other = projects[to];
+  if (moving === undefined || other === undefined) {
     return projects;
   }
   const reordered = [...projects];
-  [reordered[from], reordered[to]] = [reordered[to], reordered[from]];
+  reordered[from] = other;
+  reordered[to] = moving;
   return saveProjects(reordered);
 }
 

@@ -1,7 +1,17 @@
 import { parseGitHubRepository } from "./repository-url";
 import type { GitHubRepo } from "./types";
 
-export type ProjectInput = { kind: "npm"; name: string } | { kind: "github"; repo: GitHubRepo };
+interface NpmInput {
+  kind: "npm";
+  name: string;
+}
+
+interface GitHubInput {
+  kind: "github";
+  repo: GitHubRepo;
+}
+
+export type ProjectInput = NpmInput | GitHubInput;
 
 const NPM_HOSTS = new Set(["npmjs.com", "www.npmjs.com"]);
 const NPM_PAGE_PATH = /^\/package\/((?:@[^/]+\/)?[^/]+)(?:\/v\/[^/]+)?\/?$/;

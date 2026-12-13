@@ -9,7 +9,7 @@ const REFERENCE: Record<string, number> = { "2023": 549, "2024": 8572, "2025": 5
 type FetchRange = typeof fetchDownloads;
 
 function fakeFetchRange() {
-  return vi.fn<FetchRange>(async (_pkg, start) => REFERENCE[start.slice(0, 4)] ?? 0);
+  return vi.fn<FetchRange>((_pkg, start) => Promise.resolve(REFERENCE[start.slice(0, 4)] ?? 0));
 }
 
 const requestedRanges = (fetchRange: ReturnType<typeof fakeFetchRange>) =>
@@ -72,7 +72,7 @@ describe("refreshDownloads", () => {
 
   it("refetches only the current year on a later refresh", async () => {
     const previous = await refreshDownloads("node-file-router", undefined, FIRST_SYNC, fakeFetchRange());
-    const fetchRange = vi.fn<FetchRange>(async () => 75_500);
+    const fetchRange = vi.fn<FetchRange>(() => Promise.resolve(75_500));
     const later = Date.UTC(2026, 11, 13, 21, 0);
 
     const snapshot = await refreshDownloads("node-file-router", previous, later, fetchRange);
@@ -105,13 +105,13 @@ describe("refreshDownloads", () => {
       Date.UTC(2027, 0, 7, 23, 59),
       fakeFetchRange(),
     );
-    expect(lastOpen.years["2026"].final).toBe(false);
+    expect(lastOpen.years["2026"]?.final).toBe(false);
 
     const fetchRange = fakeFetchRange();
     const closed = await refreshDownloads("node-file-router", lastOpen, Date.UTC(2027, 0, 9), fetchRange);
     expect(requestedRanges(fetchRange)).toEqual(["2026-01-01:2026-12-31", "2027-01-01:2027-12-31"]);
     expect(closed.years["2026"]).toEqual({ downloads: 75465, final: true });
-    expect(closed.years["2027"].final).toBe(false);
+    expect(closed.years["2027"]?.final).toBe(false);
 
     const next = fakeFetchRange();
     await refreshDownloads("node-file-router", closed, Date.UTC(2027, 0, 9, 12), next);
@@ -121,8 +121,8 @@ describe("refreshDownloads", () => {
   it("treats 8 January 00:00 UTC as the first moment a year is final", async () => {
     const snapshot = await refreshDownloads("x", undefined, Date.UTC(2027, 0, 8), fakeFetchRange());
 
-    expect(snapshot.years["2026"].final).toBe(true);
-    expect(snapshot.years["2027"].final).toBe(false);
+    expect(snapshot.years["2026"]?.final).toBe(true);
+    expect(snapshot.years["2027"]?.final).toBe(false);
   });
 
   it("fills in years missing from an old snapshot", async () => {
@@ -151,11 +151,11 @@ describe("refreshDownloads", () => {
   });
 
   it("rejects when any year fails and stops requesting", async () => {
-    const fetchRange = vi.fn<FetchRange>(async (_pkg, start) => {
+    const fetchRange = vi.fn<FetchRange>((_pkg, start) => {
       if (start.startsWith("2020")) {
-        throw new RequestError("npm answered 503");
+        return Promise.reject(new RequestError("npm answered 503"));
       }
-      return 1;
+      return Promise.resolve(1);
     });
 
     await expect(refreshDownloads("node-file-router", undefined, FIRST_SYNC, fetchRange)).rejects.toThrow(

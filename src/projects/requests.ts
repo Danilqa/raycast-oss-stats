@@ -1,11 +1,8 @@
 import { ensureOk, get, readJson, readText, unreadable } from "../utils/api";
 import { isRecord } from "../utils/json";
-import type { GitHubRepo } from "./types";
+import type { GitHubRepo, PackageManifest, RepoPackageJson } from "./types";
 
-export async function fetchLatestManifest(
-  pkg: string,
-  signal?: AbortSignal,
-): Promise<{ name: string; repository?: unknown }> {
+export async function fetchLatestManifest(pkg: string, signal?: AbortSignal): Promise<PackageManifest> {
   const response = await get(`https://registry.npmjs.org/${pkg}/latest`, "npm", signal);
   ensureOk(response, "npm", `No npm package named "${pkg}"`);
   const body = await readJson(response, "npm", signal);
@@ -18,7 +15,7 @@ export async function fetchLatestManifest(
 export async function fetchRepoPackageJson(
   repo: GitHubRepo,
   signal?: AbortSignal,
-): Promise<{ name?: string; private?: boolean } | undefined> {
+): Promise<RepoPackageJson | undefined> {
   const url = `https://raw.githubusercontent.com/${repo.owner}/${repo.repo}/HEAD/package.json`;
   const response = await get(url, "GitHub", signal);
   if (response.status === 404) {
@@ -35,7 +32,7 @@ export async function fetchRepoPackageJson(
   if (!isRecord(body)) {
     return undefined;
   }
-  const manifest: { name?: string; private?: boolean } = {};
+  const manifest: RepoPackageJson = {};
   if (typeof body.name === "string") {
     manifest.name = body.name;
   }

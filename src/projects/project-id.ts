@@ -1,6 +1,6 @@
-import type { GitHubRepo } from "./types";
+import type { ProjectSources } from "./types";
 
-export function projectId(identity: { npmPackage?: string; github?: GitHubRepo }): string {
+export function projectId(identity: ProjectSources): string {
   if (identity.npmPackage) {
     return `npm:${identity.npmPackage}`.toLowerCase();
   }

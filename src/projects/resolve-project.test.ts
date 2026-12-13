@@ -159,9 +159,9 @@ describe("resolveProject from a GitHub repository", () => {
   it("passes a cancellation on instead of settling for stars only", async () => {
     const controller = new AbortController();
     const reason = new DOMException("Cancelled", "AbortError");
-    packageJson.mockImplementationOnce(async () => {
+    packageJson.mockImplementationOnce(() => {
       controller.abort(reason);
-      throw reason;
+      return Promise.reject(reason);
     });
 
     await expect(resolveProject({ kind: "github", repo: REPO }, controller.signal)).rejects.toBe(reason);

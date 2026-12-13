@@ -3,6 +3,12 @@ import { RateLimitedError, RequestError } from "../utils/api";
 import { fetchGitHubRepo, fetchUnghStars } from "./requests";
 import type { BlockedUntil, StarsSnapshot } from "./types";
 
+export interface StarsContext {
+  now: number;
+  token?: string;
+  blockedUntil: BlockedUntil;
+}
+
 /**
  * Reads the star count from api.github.com, or from ungh.cc while GitHub is rate limiting an anonymous user.
  * A new rate limit is written to `context.blockedUntil.github` so the caller can persist it.
@@ -10,7 +16,7 @@ import type { BlockedUntil, StarsSnapshot } from "./types";
 export async function refreshStars(
   repo: GitHubRepo,
   previous: StarsSnapshot | undefined,
-  context: { now: number; token?: string; blockedUntil: BlockedUntil },
+  context: StarsContext,
   signal?: AbortSignal,
 ): Promise<StarsSnapshot> {
   const blockedUntil = context.blockedUntil.github;
@@ -35,7 +41,7 @@ export async function refreshStars(
 async function fetchFromGitHub(
   repo: GitHubRepo,
   previous: StarsSnapshot | undefined,
-  context: { now: number; token?: string },
+  context: StarsContext,
   signal: AbortSignal | undefined,
 ): Promise<StarsSnapshot> {
   const cached = previous?.source === "github" ? previous : undefined;

@@ -41,8 +41,10 @@ export async function removeProjectStats(id: string): Promise<void> {
   if (!(id in store.projects)) {
     return;
   }
-  delete store.projects[id];
-  await saveStatsStore(store);
+  await saveStatsStore({
+    ...store,
+    projects: Object.fromEntries(Object.entries(store.projects).filter(([key]) => key !== id)),
+  });
 }
 
 function emptyStore(): StatsStore {

@@ -8,17 +8,32 @@ import { toProjectRows } from "../project-rows";
 import type { RefreshMode } from "../refresh-policy";
 import { refreshStats } from "../refresh-stats";
 import { loadStatsStore } from "../storage";
+import type { RefreshResult } from "../types";
 
-interface RefreshResult {
-  /** How many metric fetches the refresh started; 0 when everything was refreshed too recently. */
-  attempted: number;
-  /** How many rows have a stale note after it. */
-  staleRows: number;
+interface RunResult extends RefreshResult {
+  error?: Error;
 }
-type RunResult = RefreshResult & { error?: Error };
+
 interface QueuedRun {
   mode: RefreshMode;
   result: Promise<RunResult>;
+}
+
+interface ShownStats {
+  projects: Project[];
+  rows: ProjectRow[];
+}
+
+interface ProjectStatsOptions {
+  pollIntervalMs?: number;
+}
+
+interface ProjectStatsState {
+  rows: ProjectRow[];
+  isLoading: boolean;
+  error?: Error;
+  refresh: () => Promise<RefreshResult>;
+  reload: () => void;
 }
 
 /**
@@ -26,13 +41,7 @@ interface QueuedRun {
  * `reload` only shows what is stored now. Shows no toast or alert itself, because a widget may only do that
  * from an action.
  */
-export function useProjectStats(options: { pollIntervalMs?: number } = {}): {
-  rows: ProjectRow[];
-  isLoading: boolean;
-  error?: Error;
-  refresh: () => Promise<RefreshResult>;
-  reload: () => void;
-} {
+export function useProjectStats(options: ProjectStatsOptions = {}): ProjectStatsState {
   const { pollIntervalMs } = options;
   const [rows, setRows] = useState<ProjectRow[]>([]);
   // A widget's background run ends at its first render with isLoading false, so start loading.
@@ -45,7 +54,7 @@ export function useProjectStats(options: { pollIntervalMs?: number } = {}): {
   const latestReadShown = useRef(0);
 
   /** Shows the projects and stats as stored now; a read that finishes after a later one is not shown. */
-  const show = useCallback(async (signal: AbortSignal): Promise<{ projects: Project[]; rows: ProjectRow[] }> => {
+  const show = useCallback(async (signal: AbortSignal): Promise<ShownStats> => {
     const read = ++readsStarted.current;
     const [projects, store] = await Promise.all([loadProjects(), loadStatsStore()]);
     const rows = toProjectRows(projects, store);
@@ -55,6 +64,12 @@ export function useProjectStats(options: { pollIntervalMs?: number } = {}): {
       setError(undefined);
     }
     return { projects, rows };
+  }, []);
+
+  const showError = useCallback((signal: AbortSignal, shownError: Error) => {
+    if (!signal.aborted) {
+      setError(shownError);
+    }
   }, []);
 
   const run = useCallback(
@@ -71,13 +86,11 @@ export function useProjectStats(options: { pollIntervalMs?: number } = {}): {
         return { attempted, staleRows: rows.filter((row) => row.staleNote).length };
       } catch (caught) {
         const storageError = toError(caught);
-        if (!signal.aborted) {
-          setError(storageError);
-        }
+        showError(signal, storageError);
         return { attempted: 0, staleRows: 0, error: storageError };
       }
     },
-    [show],
+    [show, showError],
   );
 
   const start = useCallback(
@@ -149,11 +162,9 @@ export function useProjectStats(options: { pollIntervalMs?: number } = {}): {
       return;
     }
     show(signal).catch((caught: unknown) => {
-      if (!signal.aborted) {
-        setError(toError(caught));
-      }
+      showError(signal, toError(caught));
     });
-  }, [show]);
+  }, [show, showError]);
 
   return { rows, isLoading, error, refresh, reload };
 }

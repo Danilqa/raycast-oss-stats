@@ -2,10 +2,10 @@ import type { Project } from "../projects/types";
 import { NotFoundError, RateLimitedError, RequestError } from "../utils/api";
 import type { DeadlineSignals } from "../utils/deadline";
 import { refreshDownloads } from "./downloads";
-import type { RefreshMode } from "./refresh-policy";
+import type { MetricTimes, RefreshMode } from "./refresh-policy";
 import { isDue } from "./refresh-policy";
 import { refreshStars } from "./stars";
-import type { BlockedUntil, FetchFailure, ProjectStats } from "./types";
+import type { BlockedUntil, DownloadsSnapshot, FetchFailure, ProjectStats, StarsSnapshot, StatsChanges } from "./types";
 
 export interface RefreshContext {
   now: number;
@@ -16,9 +16,8 @@ export interface RefreshContext {
   deadline: number;
 }
 
-/** The fields of one metric this attempt changed; an `undefined` value removes the field. */
 interface MetricAttempt {
-  changes: ProjectStats;
+  changes: StatsChanges;
   rateLimited: boolean;
 }
 
@@ -95,7 +94,10 @@ export function isBlocked(blockedUntil: number | undefined, now: number): boolea
   return blockedUntil !== undefined && blockedUntil > now;
 }
 
-function metricTimes(snapshot: { fetchedAt: number } | undefined, failure: FetchFailure | undefined) {
+function metricTimes(
+  snapshot: StarsSnapshot | DownloadsSnapshot | undefined,
+  failure: FetchFailure | undefined,
+): MetricTimes {
   return { fetchedAt: snapshot?.fetchedAt, failedAt: failure?.at, notFound: failure?.notFound };
 }
 

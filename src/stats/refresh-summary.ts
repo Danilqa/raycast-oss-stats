@@ -1,3 +1,5 @@
+import type { RefreshResult } from "./types";
+
 export const REFRESH_FAILED_TITLE = "Could not refresh stats";
 
 export interface RefreshSummary {
@@ -7,7 +9,7 @@ export interface RefreshSummary {
 }
 
 /** What a finished manual refresh tells the user, shared by Manage Projects and the widget. */
-export function summarizeRefresh(result: { attempted: number; staleRows: number }): RefreshSummary {
+export function summarizeRefresh(result: RefreshResult): RefreshSummary {
   // Checked first: a refresh that fetched nothing because a host is blocked or just failed is not up to date.
   if (result.staleRows > 0) {
     return {

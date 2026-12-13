@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Project } from "../projects/types";
 import { formatTimestamp } from "../utils/date-time";
+import type { ProjectRow } from "./project-rows";
 import { toProjectRows, toStatsSummary } from "./project-rows";
 import type { DownloadsSnapshot, ProjectStats, StarsSnapshot, StatsStore } from "./types";
 
@@ -32,13 +33,21 @@ function downloads(...perYear: number[]): DownloadsSnapshot {
   return { years, fetchedAt: EARLIER };
 }
 
+function firstRow(projects: Project[], statsStore: StatsStore): ProjectRow {
+  const [row] = toProjectRows(projects, statsStore);
+  if (row === undefined) {
+    throw new Error("No row");
+  }
+  return row;
+}
+
 function store(projects: Record<string, ProjectStats>): StatsStore {
   return { projects, blockedUntil: {} };
 }
 
 describe("toProjectRows", () => {
   it("shows stars and all-time downloads for a project with both", () => {
-    const [row] = toProjectRows([BOTH], store({ [BOTH.id]: { stars: stars(207), downloads: downloads(88, 90000) } }));
+    const row = firstRow([BOTH], store({ [BOTH.id]: { stars: stars(207), downloads: downloads(88, 90000) } }));
 
     expect(row).toEqual({
       project: BOTH,
@@ -51,7 +60,7 @@ describe("toProjectRows", () => {
   });
 
   it("leaves out stars and the repository link for a project without a repository", () => {
-    const [row] = toProjectRows([NPM_ONLY], store({ [NPM_ONLY.id]: { downloads: downloads(1) } }));
+    const row = firstRow([NPM_ONLY], store({ [NPM_ONLY.id]: { downloads: downloads(1) } }));
 
     expect(row.stars).toBeUndefined();
     expect(row.repoUrl).toBeUndefined();
@@ -59,7 +68,7 @@ describe("toProjectRows", () => {
   });
 
   it("leaves out downloads and the npm link for a project without a package", () => {
-    const [row] = toProjectRows([GITHUB_ONLY], store({ [GITHUB_ONLY.id]: { stars: stars(1) } }));
+    const row = firstRow([GITHUB_ONLY], store({ [GITHUB_ONLY.id]: { stars: stars(1) } }));
 
     expect(row.title).toBe("dotfiles");
     expect(row.downloads).toBeUndefined();
@@ -68,7 +77,7 @@ describe("toProjectRows", () => {
   });
 
   it("shows a dash for metrics never fetched", () => {
-    const [row] = toProjectRows([BOTH], store({}));
+    const row = firstRow([BOTH], store({}));
 
     expect(row.stars).toEqual({ text: "—", tooltip: "Not loaded yet" });
     expect(row.downloads).toEqual({ text: "—", tooltip: "Not loaded yet" });
@@ -76,13 +85,13 @@ describe("toProjectRows", () => {
   });
 
   it("names ungh.cc as the source of stars read from it", () => {
-    const [row] = toProjectRows([GITHUB_ONLY], store({ [GITHUB_ONLY.id]: { stars: stars(1204331, "ungh") } }));
+    const row = firstRow([GITHUB_ONLY], store({ [GITHUB_ONLY.id]: { stars: stars(1204331, "ungh") } }));
 
     expect(row.stars).toEqual({ text: "1.2M", tooltip: "1,204,331 stars on GitHub (via ungh.cc)" });
   });
 
   it("titles a scoped package without its scope and links its npm page", () => {
-    const [row] = toProjectRows([SCOPED], store({}));
+    const row = firstRow([SCOPED], store({}));
 
     expect(row.title).toBe("api");
     expect(row.npmUrl).toBe("https://www.npmjs.com/package/@raycast/api");
@@ -106,7 +115,7 @@ describe("toProjectRows", () => {
   });
 
   it("says what failed, why and when the shown numbers are from", () => {
-    const [row] = toProjectRows(
+    const row = firstRow(
       [BOTH],
       store({
         [BOTH.id]: {
@@ -124,7 +133,7 @@ describe("toProjectRows", () => {
   });
 
   it("says a metric never loaded when its only attempt failed", () => {
-    const [row] = toProjectRows(
+    const row = firstRow(
       [NPM_ONLY],
       store({ [NPM_ONLY.id]: { downloadsFailure: { message: "npm did not respond", at: NOW } } }),
     );
@@ -134,7 +143,7 @@ describe("toProjectRows", () => {
   });
 
   it("describes both failures when both metrics failed", () => {
-    const [row] = toProjectRows(
+    const row = firstRow(
       [BOTH],
       store({
         [BOTH.id]: {
@@ -152,7 +161,7 @@ describe("toProjectRows", () => {
   });
 
   it("ignores a failure of a metric the project no longer has", () => {
-    const [row] = toProjectRows(
+    const row = firstRow(
       [NPM_ONLY],
       store({ [NPM_ONLY.id]: { starsFailure: { message: "No GitHub repository o/r", at: NOW, notFound: true } } }),
     );

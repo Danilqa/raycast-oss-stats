@@ -13,12 +13,14 @@ export const ADD_PROJECT_BUDGET_MS = 60_000;
 
 export type RefreshMode = "auto" | "manual";
 
+export interface MetricTimes {
+  fetchedAt?: number;
+  failedAt?: number;
+  notFound?: boolean;
+}
+
 /** `notFound` says the failure at `failedAt` was a missing package or repository, which is unlikely to come back soon. */
-export function isDue(
-  metric: { fetchedAt?: number; failedAt?: number; notFound?: boolean },
-  now: number,
-  mode: RefreshMode,
-): boolean {
+export function isDue(metric: MetricTimes, now: number, mode: RefreshMode): boolean {
   const { fetchedAt, failedAt, notFound } = metric;
   if (fetchedAt === undefined && failedAt === undefined) {
     return true;

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { isSameRepo, parseGitHubRepository } from "./repository-url";
+import type { GitHubRepo } from "./types";
 
 describe("parseGitHubRepository", () => {
-  it.each<[string, unknown, { owner: string; repo: string }]>([
+  it.each<[string, unknown, GitHubRepo]>([
     ["git+https URL", "git+https://github.com/o/r.git", { owner: "o", repo: "r" }],
     ["https URL", "https://github.com/o/r", { owner: "o", repo: "r" }],
     ["http URL", "http://github.com/o/r", { owner: "o", repo: "r" }],

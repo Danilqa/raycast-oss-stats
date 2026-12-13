@@ -11,6 +11,22 @@ import {
 } from "../utils/api";
 import { isRecord } from "../utils/json";
 
+interface GitHubRepoOptions {
+  token?: string;
+  etag?: string;
+}
+
+interface ModifiedRepo {
+  modified: true;
+  stars: number;
+  fullName: string;
+  etag?: string;
+}
+
+interface UnmodifiedRepo {
+  modified: false;
+}
+
 export async function fetchDownloads(pkg: string, start: string, end: string, signal?: AbortSignal): Promise<number> {
   const response = await get(`https://api.npmjs.org/downloads/point/${start}:${end}/${pkg}`, "npm", signal);
   ensureOk(response, "npm", `No npm package named "${pkg}"`);
@@ -27,9 +43,9 @@ export async function fetchDownloads(pkg: string, start: string, end: string, si
 
 export async function fetchGitHubRepo(
   repo: GitHubRepo,
-  options: { token?: string; etag?: string },
+  options: GitHubRepoOptions,
   signal?: AbortSignal,
-): Promise<{ modified: true; stars: number; fullName: string; etag?: string } | { modified: false }> {
+): Promise<ModifiedRepo | UnmodifiedRepo> {
   const headers: Record<string, string> = {
     Accept: "application/vnd.github+json",
     "User-Agent": "raycast-oss-stats",

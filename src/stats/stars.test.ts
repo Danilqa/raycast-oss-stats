@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NotFoundError, RateLimitedError } from "../utils/api";
 import { fetchGitHubRepo, fetchUnghStars } from "./requests";
+import type { StarsContext } from "./stars";
 import { refreshStars } from "./stars";
-import type { BlockedUntil, StarsSnapshot } from "./types";
+import type { StarsSnapshot } from "./types";
 
 vi.mock("./requests", () => ({
   fetchGitHubRepo: vi.fn(),
@@ -16,7 +17,7 @@ const REPO = { owner: "Danilqa", repo: "node-file-router" };
 const NOW = Date.UTC(2026, 11, 13, 12, 0);
 const RESET = NOW + 30 * 60 * 1000;
 
-function context(overrides: { token?: string; blockedUntil?: BlockedUntil } = {}) {
+function context(overrides: Partial<StarsContext> = {}) {
   return { now: NOW, blockedUntil: {}, ...overrides };
 }
 
@@ -118,7 +119,7 @@ describe("refreshStars", () => {
     const error = await refreshStars(REPO, undefined, ctx).catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(RateLimitedError);
-    expect((error as RateLimitedError).retryAt).toBe(RESET);
+    expect(error).toHaveProperty("retryAt", RESET);
     expect(github).not.toHaveBeenCalled();
     expect(ungh).not.toHaveBeenCalled();
   });

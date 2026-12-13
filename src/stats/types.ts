@@ -23,10 +23,25 @@ export interface ProjectStats {
   downloads?: DownloadsSnapshot;
   downloadsFailure?: FetchFailure;
 }
+/** The fields of one metric that a refresh changed; an `undefined` value removes the field. */
+export interface StatsChanges {
+  stars?: StarsSnapshot | undefined;
+  starsFailure?: FetchFailure | undefined;
+  downloads?: DownloadsSnapshot | undefined;
+  downloadsFailure?: FetchFailure | undefined;
+}
+
 export interface BlockedUntil {
   github?: number;
   npm?: number;
 }
+export interface RefreshResult {
+  /** How many metric fetches the refresh started; 0 when everything was refreshed too recently. */
+  attempted: number;
+  /** How many rows have a stale note after it. */
+  staleRows: number;
+}
+
 export interface StatsStore {
   projects: Record<string, ProjectStats>;
   blockedUntil: BlockedUntil;

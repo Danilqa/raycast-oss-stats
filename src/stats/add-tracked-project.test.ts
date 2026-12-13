@@ -5,7 +5,9 @@ import { fetchLatestManifest, fetchRepoPackageJson } from "../projects/requests"
 import { DuplicateProjectError, ProjectLimitError } from "../projects/storage";
 import type { Project } from "../projects/types";
 import { NotFoundError, RateLimitedError } from "../utils/api";
+import { toError } from "../utils/error";
 import { addTrackedProject } from "./add-tracked-project";
+import { readSavedStats } from "./mocks";
 import { fetchDownloads, fetchGitHubRepo, fetchUnghStars } from "./requests";
 import type { StatsStore } from "./types";
 
@@ -53,12 +55,12 @@ function storeStats(store: StatsStore) {
   items.set(STATS_KEY, JSON.stringify(store));
 }
 
-function storedProjects(): Project[] {
+function storedProjects(): unknown {
   return JSON.parse(items.get(PROJECTS_KEY) ?? "[]");
 }
 
 function storedStats(): StatsStore {
-  return JSON.parse(items.get(STATS_KEY) ?? "null");
+  return readSavedStats(items);
 }
 
 function requestCount(): number {
@@ -159,9 +161,9 @@ describe("addTrackedProject", () => {
     storeStats({ projects: {}, blockedUntil: { npm: NOW + HOUR } });
     requests.packageJson.mockResolvedValueOnce(undefined);
     requests.github.mockRejectedValueOnce(new RateLimitedError("GitHub rate limit reached", NOW + 2 * HOUR));
-    requests.ungh.mockImplementationOnce(async () => {
+    requests.ungh.mockImplementationOnce(() => {
       storeStats({ projects: { "npm:other": {} }, blockedUntil: { npm: NOW + 3 * HOUR } });
-      return 207;
+      return Promise.resolve(207);
     });
 
     const added = await add(GITHUB_INPUT);
@@ -192,7 +194,7 @@ describe("addTrackedProject", () => {
           const timer = setTimeout(() => resolve(10), 4_500);
           signal?.addEventListener("abort", () => {
             clearTimeout(timer);
-            reject(signal.reason);
+            reject(toError(signal.reason));
           });
         }),
     );
@@ -212,13 +214,13 @@ describe("addTrackedProject", () => {
     requests.downloads.mockImplementation(
       (_, __, ___, signal) =>
         new Promise((_resolve, reject) => {
-          signal?.addEventListener("abort", () => reject(signal.reason));
+          signal?.addEventListener("abort", () => reject(toError(signal.reason)));
         }),
     );
 
     const adding = add(NPM_INPUT);
     await vi.advanceTimersByTimeAsync(60_000 - 1);
-    expect(requests.downloads.mock.calls[0][3]?.aborted).toBe(false);
+    expect(requests.downloads.mock.calls[0]?.[3]?.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     const added = await adding;
 
@@ -227,9 +229,9 @@ describe("addTrackedProject", () => {
 
   it("adds nothing once cancelled", async () => {
     const controller = new AbortController();
-    requests.manifest.mockImplementationOnce(async () => {
+    requests.manifest.mockImplementationOnce(() => {
       controller.abort();
-      return { name: "node-file-router" };
+      return Promise.resolve({ name: "node-file-router" });
     });
 
     expect(await add(NPM_INPUT, controller.signal)).toBeUndefined();

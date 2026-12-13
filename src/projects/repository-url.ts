@@ -7,6 +7,10 @@ const SSH_SCHEME = /^(?:git\+)?ssh:\/\//i;
 const OWNER = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const REPO = /^[A-Za-z0-9._-]+$/;
 
+interface PathOptions {
+  exact: boolean;
+}
+
 /** Reads an npm `repository` field (a string, or an object with `url`) when it points at github.com. */
 export function parseGitHubRepository(repository: unknown): GitHubRepo | undefined {
   if (typeof repository === "string") {
@@ -33,8 +37,8 @@ function parseGitHubReference(reference: string): GitHubRepo | undefined {
 }
 
 function fromScpLike(text: string): GitHubRepo | undefined {
-  const match = SCP_LIKE.exec(text);
-  return match ? fromPath(withoutFragment(match[1]), { exact: false }) : undefined;
+  const path = SCP_LIKE.exec(text)?.[1];
+  return path === undefined ? undefined : fromPath(withoutFragment(path), { exact: false });
 }
 
 function fromUrl(text: string): GitHubRepo | undefined {
@@ -50,12 +54,11 @@ function fromUrl(text: string): GitHubRepo | undefined {
   return fromPath(url.pathname, { exact: false });
 }
 
-function fromPath(path: string, { exact }: { exact: boolean }): GitHubRepo | undefined {
-  const segments = path.split("/").filter(Boolean);
-  if (segments.length < 2 || (exact && segments.length > 2)) {
+function fromPath(path: string, { exact }: PathOptions): GitHubRepo | undefined {
+  const [owner, rawRepo, ...rest] = path.split("/").filter(Boolean);
+  if (owner === undefined || rawRepo === undefined || (exact && rest.length > 0)) {
     return undefined;
   }
-  const [owner, rawRepo] = segments;
   const repo = rawRepo.replace(/\.git$/, "");
   if (!OWNER.test(owner) || !REPO.test(repo) || repo === "." || repo === "..") {
     return undefined;

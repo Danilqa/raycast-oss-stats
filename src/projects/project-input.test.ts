@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseProjectInput } from "./project-input";
+import type { GitHubRepo } from "./types";
 
 describe("parseProjectInput", () => {
   it.each<[string, string, string]>([
@@ -22,7 +23,7 @@ describe("parseProjectInput", () => {
     expect(parseProjectInput(text)).toEqual({ kind: "npm", name });
   });
 
-  it.each<[string, string, { owner: string; repo: string }]>([
+  it.each<[string, string, GitHubRepo]>([
     ["https URL", "https://github.com/Danilqa/node-file-router", { owner: "Danilqa", repo: "node-file-router" }],
     ["http URL", "http://github.com/o/r", { owner: "o", repo: "r" }],
     ["www URL", "https://www.github.com/o/r", { owner: "o", repo: "r" }],

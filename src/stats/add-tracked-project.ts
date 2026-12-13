@@ -19,10 +19,12 @@ export interface AddedProject {
  * Resolves the project, fetches its stats once and stores both; undefined when cancelled meanwhile.
  * A project that cannot be added is refused before any request that would be thrown away.
  */
-export async function addTrackedProject(
-  input: ProjectInput,
-  options: { token?: string; signal: AbortSignal },
-): Promise<AddedProject | undefined> {
+interface AddOptions {
+  token?: string;
+  signal: AbortSignal;
+}
+
+export async function addTrackedProject(input: ProjectInput, options: AddOptions): Promise<AddedProject | undefined> {
   const { token, signal } = options;
   await ensureCanAdd(identityOf(input));
   const candidate = await resolveProject(input, signal);
