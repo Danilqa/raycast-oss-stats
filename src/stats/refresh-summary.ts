@@ -4,15 +4,16 @@ export type RefreshSummary = { failed: boolean; title: string; message?: string 
 
 /** What a finished manual refresh tells the user, shared by Manage Projects and the widget. */
 export function summarizeRefresh(result: { attempted: number; staleRows: number }): RefreshSummary {
-  if (result.attempted === 0) {
-    return { failed: false, title: "Already up to date", message: "Stats refresh at most every 10 minutes" };
-  }
+  // Checked first: a refresh that fetched nothing because a host is blocked or just failed is not up to date.
   if (result.staleRows > 0) {
     return {
       failed: true,
       title: "Some stats could not be refreshed",
-      message: "Hover the warning icon on a project to see why",
+      message: "They will be retried later. Hover the warning icon on a project to see why.",
     };
+  }
+  if (result.attempted === 0) {
+    return { failed: false, title: "Already up to date", message: "Stats refresh at most every 10 minutes" };
   }
   return { failed: false, title: "Stats refreshed" };
 }
