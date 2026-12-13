@@ -43,8 +43,8 @@ const LEVEL_ORDER = "utils/ → preferences.ts → projects/ → stats/ → page
 const ENTRIES = "add-project|manage-projects|widgets";
 
 const above = (folders, from = "(\\.\\./)+") => ({
-  regex: `^${from}(${folders})(/|$)`,
-  message: `A file imports only the levels before its own: ${LEVEL_ORDER}.`,
+  regex: `^${from}(${folders})(/|$)|^\\./\\.\\./|[^/.]/\\.\\./`,
+  message: `A file imports only the levels before its own, by a path that never climbs back: ${LEVEL_ORDER}.`,
 });
 
 const NO_UI_IN_UTILS = {
